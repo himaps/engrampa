@@ -122,7 +122,7 @@ jobs:
 
       - name: Verify offline bundle on real Kylin (skip xvfb - no Kylin apt access)
         run: |
-          ENGRAMPA_SKIP_XVFB=1 bash packaging/kylin/v10sp1/verify-offline.sh "$PWD/dist"
+          BAMBOOZIP_SKIP_XVFB=1 bash packaging/kylin/v10sp1/verify-offline.sh "$PWD/dist"
 
   release:
     name: upload release (on tag)
@@ -143,6 +143,8 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ github.token }}
+          # job 无 checkout,gh 无法从 git 上下文推断仓库,显式指定
+          GH_REPO: ${{ github.repository }}
         run: |
           TAG="${GITHUB_REF##*/}"
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "bamboozip $TAG (kylin v10sp1 arm64)" --generate-notes
