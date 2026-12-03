@@ -1,4 +1,4 @@
-project('engrampa', 'c',
+project('bamboozip', 'c',
   license : 'GPL2+',
   version : '1.28.5',
   meson_version : '>=0.43'
@@ -15,7 +15,7 @@ gnome = import('gnome')
 i18n = import('i18n')
 gettext_package = meson.project_name()
 prefix = get_option('prefix')
-engrampa_mandir = join_paths(prefix, get_option('mandir'))
+bamboozip_mandir = join_paths(prefix, get_option('mandir'))
 datadir = join_paths(prefix, get_option('datadir'))
 privexecdir = join_paths(prefix, get_option('libexecdir'), meson.project_name())
 c_comp = meson.get_compiler('c')
@@ -74,7 +74,7 @@ config_data.set_quoted('PACKAGE_NAME', meson.project_name())
 config_data.set_quoted('PACKAGE_VERSION', meson.project_version())
 config_data.set_quoted('VERSION', meson.project_version())
 config_data.set_quoted('PKG_DATA_DIR', join_paths(prefix, get_option('datadir'), meson.project_name()))
-config_data.set_quoted('ENGRAMPA_RESOURCE_UI_PATH', '/org/mate/Engrampa/ui')
+config_data.set_quoted('ENGRAMPA_RESOURCE_UI_PATH', '/org/mate/BambooZIP/ui')
 config_data.set_quoted('PACKAGE_URL', 'https://mate-desktop.org')
 if get_option('run-in-place')
   config_data.set_quoted('PRIVDATADIR', join_paths(meson.source_root(), 'data'))
