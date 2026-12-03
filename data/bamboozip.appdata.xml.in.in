@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Copyright 2014-2021 MATE developers -->
 <component type="desktop">
- <id>engrampa.desktop</id>
+ <id>bamboozip.desktop</id>
  <metadata_license>CC0-1.0</metadata_license>
  <project_license>GPL-2.0+</project_license>
- <name>Engrampa Archive Manager</name>
+ <name>BambooZIP Archive Manager</name>
  <summary>An Archive Manager for the MATE desktop environment</summary>
  <description>
   <p>
-   Engrampa is an archive manager for the MATE environment. It allows you
+   BambooZIP is an archive manager for the MATE environment. It allows you
    to create and modify archives, view the contents of an archive, view a
    file contained in an archive, and extract files from archive.
   </p>
   <p>
-   Engrampa is only a front-end (a graphical interface) to archiving programs
+   BambooZIP is only a front-end (a graphical interface) to archiving programs
    like tar and zip. The supported file types are:
   </p>
   <ul>

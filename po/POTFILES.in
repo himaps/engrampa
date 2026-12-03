@@ -6,13 +6,13 @@ mate-submodules/libegg/eggsmclient.c
 mate-submodules/libegg/eggsmclient.h
 mate-submodules/libegg/eggsmclient-private.h
 mate-submodules/libegg/eggsmclient-xsmp.c
-data/engrampa.appdata.xml.in.in
-data/engrampa.desktop.in.in
-data/org.mate.engrampa.gschema.xml.in
+data/bamboozip.appdata.xml.in.in
+data/bamboozip.desktop.in.in
+data/org.mate.bamboozip.gschema.xml.in
 caja/engrampa-module.c
 caja/caja-engrampa.c
 caja/caja-engrampa.h
-caja/libcaja-engrampa.caja-extension.desktop.in.in
+caja/libcaja-bamboozip.caja-extension.desktop.in.in
 src/actions.c
 src/actions.h
 src/dlg-add-files.c

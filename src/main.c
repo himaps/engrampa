@@ -46,7 +46,7 @@ static char  *default_url = NULL;
 static void
 _print_version_and_exit (const gchar *option_name, const gchar *value, gpointer data, GError *error)
 {
-	g_print("%s %s\n", _("Engrampa Archive Manager"), VERSION);
+	g_print("%s %s\n", _("BambooZIP Archive Manager"), VERSION);
 	exit (EXIT_SUCCESS);
 }
 
@@ -353,8 +353,8 @@ main (int argc, char **argv)
 
 	g_option_context_free (context);
 
-	g_set_application_name (_("Engrampa"));
-	gtk_window_set_default_icon_name ("engrampa");
+	g_set_application_name (_("BambooZIP"));
+	gtk_window_set_default_icon_name ("bamboozip");
 
 	client = egg_sm_client_get ();
 	g_signal_connect (client, "save-state", G_CALLBACK (fr_save_state), NULL);

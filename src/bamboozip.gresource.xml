@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/org/mate/Engrampa">
+  <gresource prefix="/org/mate/BambooZIP">
     <file compressed="true">ui/add-options.ui</file>
     <file compressed="true">ui/batch-add-files.ui</file>
     <file compressed="true">ui/batch-password.ui</file>

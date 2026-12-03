@@ -46,7 +46,7 @@ extract_to_callback (CajaMenuItem *item,
 	default_dir = caja_file_info_get_parent_uri (files->data);
 	quoted_default_dir = g_shell_quote (default_dir);
 
-	cmd = g_string_new ("engrampa");
+	cmd = g_string_new ("bamboozip");
 	g_string_append_printf(cmd," --default-dir=%s --extract", quoted_default_dir);
 
 	for (scan = files; scan; scan = scan->next) {
@@ -115,7 +115,7 @@ add_callback (CajaMenuItem *item,
 	dir = g_path_get_dirname (uri);
 	quoted_dir = g_shell_quote (dir);
 
-	cmd = g_string_new ("engrampa");
+	cmd = g_string_new ("bamboozip");
 	g_string_append_printf (cmd," --default-dir=%s --add", quoted_dir);
 
 	g_free (uri);
@@ -153,7 +153,7 @@ add_instant_callback (CajaMenuItem *item,
 	dir = g_path_get_dirname (uri);
 	quoted_dir = g_shell_quote (dir);
 
-	cmd = g_string_new ("engrampa");
+	cmd = g_string_new ("bamboozip");
 	g_string_append_printf (cmd, " --default-dir=%s --instant-add", quoted_dir);
 	if (encrypt)
 		g_string_append (cmd, " --encrypt");
@@ -474,7 +474,7 @@ caja_fr_get_file_items (CajaMenuProvider *provider,
 	if (all_archives && can_write) {
 		CajaMenuItem *item;
 
-		item = caja_menu_item_new ("CajaFr::extract_here",
+		item = caja_menu_item_new ("BambooZip::extract_here",
 					       _("Extract Here"),
 					       /* Translators: the current position is the current folder */
 					       _("Extract the selected archive to the current position"),
@@ -493,7 +493,7 @@ caja_fr_get_file_items (CajaMenuProvider *provider,
 	if (all_archives) {
 		CajaMenuItem *item;
 
-		item = caja_menu_item_new ("CajaFr::extract_to",
+		item = caja_menu_item_new ("BambooZip::extract_to",
 					       _("Extract To..."),
 					       _("Extract the selected archive"),
 					       "drive-harddisk");
@@ -513,7 +513,7 @@ caja_fr_get_file_items (CajaMenuProvider *provider,
 	if (! one_compressed_archive || one_derived_archive) {
 		CajaMenuItem *item;
 
-		item = caja_menu_item_new ("CajaFr::add",
+		item = caja_menu_item_new ("BambooZip::add",
 					       _("Compress..."),
 					       _("Create a compressed archive with the selected objects"),
 					       "package-x-generic");
@@ -534,7 +534,7 @@ caja_fr_get_file_items (CajaMenuProvider *provider,
 			GSettings *settings;
 			char      *tmpl, *def_ext, *base, *expanded, *preview, *label;
 
-			settings = g_settings_new ("org.mate.engrampa.dialogs.batch-add");
+			settings = g_settings_new ("org.mate.bamboozip.dialogs.batch-add");
 			tmpl = g_settings_get_string (settings, "naming-template");
 			def_ext = g_settings_get_string (settings, "default-extension");
 			base = selection_base_name (files);
@@ -542,7 +542,7 @@ caja_fr_get_file_items (CajaMenuProvider *provider,
 			preview = preview_archive_name (expanded, def_ext);
 
 			label = g_strdup_printf (_("Compress to %s"), preview);
-			item = caja_menu_item_new ("CajaFr::add_template",
+			item = caja_menu_item_new ("BambooZip::add_template",
 						   label,
 						   _("Create an archive named from the naming template, without a dialog"),
 						   "package-x-generic");
@@ -557,7 +557,7 @@ caja_fr_get_file_items (CajaMenuProvider *provider,
 						(GDestroyNotify) caja_file_info_list_free);
 			items = g_list_append (items, item);
 
-			item = caja_menu_item_new ("CajaFr::add_encrypted",
+			item = caja_menu_item_new ("BambooZip::add_encrypted",
 						   _("Compress to Encrypted Archive"),
 						   _("Create an archive with the preset password, without a dialog"),
 						   "package-x-generic");

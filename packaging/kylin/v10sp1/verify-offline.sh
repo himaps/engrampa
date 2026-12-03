@@ -6,8 +6,8 @@
 #   2. install-offline.sh 全流程成功(只装缺失 → ldd 门禁 → --version)
 #   3. required 外部工具就位
 #   4. 零升级断言: 装前装后 dpkg 快照比对,任何已装包版本变化/替换均为失败
-#      (干净容器里所有闭包包都应是"新增";真实麒麟上预装 engrampa 被替换是
-#       用户显式意图,不在本断言的模拟范围内)
+#      (干净容器里所有闭包包都应是"新增";BambooZIP 与预装 engrampa 共存,
+#       后者的包/文件不在本断言范围)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,15 +17,15 @@ log()  { echo "[verify-offline] $*"; }
 die()  { echo "[verify-offline] ERROR: $*" >&2; exit 1; }
 
 export DEBIAN_FRONTEND=noninteractive
-OFFLINE_DEB="$(ls "$DIST_DIR"/engrampa-offline_*.deb 2>/dev/null | head -1)"
-[ -n "$OFFLINE_DEB" ] || die "engrampa-offline deb not found in $DIST_DIR"
+OFFLINE_DEB="$(ls "$DIST_DIR"/bamboozip-offline_*.deb 2>/dev/null | head -1)"
+[ -n "$OFFLINE_DEB" ] || die "bamboozip-offline deb not found in $DIST_DIR"
 VERSION="$(dpkg-deb -f "$OFFLINE_DEB" Version)"
 APP_VER="${VERSION%%-*}"
 log "verifying $(basename "$OFFLINE_DEB") (version $VERSION)"
 
 # xvfb 兜底(--version 理论上无显示环境可用,双保险)。
-# ENGRAMPA_SKIP_XVFB=1: 真实麒麟容器(distrotwin)验证时置位 —— 不进麒麟 apt 源装 xvfb。
-if [ "${ENGRAMPA_SKIP_XVFB:-0}" != "1" ] && ! command -v xvfb-run >/dev/null 2>&1; then
+# BAMBOOZIP_SKIP_XVFB=1: 真实麒麟容器(distrotwin)验证时置位 —— 不进麒麟 apt 源装 xvfb。
+if [ "${BAMBOOZIP_SKIP_XVFB:-0}" != "1" ] && ! command -v xvfb-run >/dev/null 2>&1; then
     timeout 600 apt-get update -qq || true
     timeout 600 apt-get install -y -qq --no-install-recommends xvfb \
         || log "WARNING: xvfb unavailable, will run without it"
@@ -86,28 +86,28 @@ fi
 log "dpkg -i offline bundle (postinst will print the manual command - no systemd in container)"
 dpkg -i "$OFFLINE_DEB" || die "dpkg -i offline deb failed"
 
-[ -x /usr/lib/engrampa-offline/install-offline.sh ] \
+[ -x /usr/lib/bamboozip-offline/install-offline.sh ] \
     || die "install-offline.sh not deployed by the deb"
 
 log "running install-offline.sh (non-interactive mode)"
-ENGRAMPA_OFFLINE_YES=1 /usr/lib/engrampa-offline/install-offline.sh \
+BAMBOOZIP_OFFLINE_YES=1 /usr/lib/bamboozip-offline/install-offline.sh \
     || die "install-offline.sh failed"
 
 # ---------------------------------------------------------------- 断言
-log "assert: engrampa package state"
-dpkg-query -W -f='${db:Status-Abbrev}' engrampa | grep -q 'ii ' \
-    || die "engrampa not in 'ii' state"
-INST_VER="$(dpkg-query -W -f='${Version}' engrampa)"
-[ "$INST_VER" = "$VERSION" ] || die "engrampa version mismatch: $INST_VER != $VERSION"
+log "assert: bamboozip package state"
+dpkg-query -W -f='${db:Status-Abbrev}' bamboozip | grep -q 'ii ' \
+    || die "bamboozip not in 'ii' state"
+INST_VER="$(dpkg-query -W -f='${Version}' bamboozip)"
+[ "$INST_VER" = "$VERSION" ] || die "bamboozip version mismatch: $INST_VER != $VERSION"
 
-log "assert: engrampa --version"
-VER_OUT="$(run_app /usr/bin/engrampa --version 2>/dev/null || true)"
+log "assert: bamboozip --version"
+VER_OUT="$(run_app /usr/bin/bamboozip --version 2>/dev/null || true)"
 printf '%s\n' "$VER_OUT" | grep " $APP_VER" >/dev/null \
-    || die "engrampa --version did not report $APP_VER: '$VER_OUT'"
+    || die "bamboozip --version did not report $APP_VER: '$VER_OUT'"
 log "  $VER_OUT"
 
 log "assert: ldd gate"
-LDD_OUT="$(ldd /usr/bin/engrampa 2>/dev/null || true)"
+LDD_OUT="$(ldd /usr/bin/bamboozip 2>/dev/null || true)"
 printf '%s\n' "$LDD_OUT" | grep "not found" >/dev/null \
     && { printf '%s\n' "$LDD_OUT"; die "ldd reports unresolved libraries"; }
 log "  no 'not found'"
@@ -132,7 +132,7 @@ fi
 log "  new packages: $(comm -13 <(cut -f1 "$SNAP_BEFORE") <(cut -f1 /tmp/dpkg-after.txt) | wc -l), changed: 0, removed: 0"
 
 log "assert: schema compiled"
-[ -f /usr/share/glib-2.0/schemas/org.mate.engrampa.gschema.xml ] \
+[ -f /usr/share/glib-2.0/schemas/org.mate.bamboozip.gschema.xml ] \
     || die "gschema not installed"
 
 log "ALL CHECKS PASSED"

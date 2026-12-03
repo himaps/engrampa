@@ -629,6 +629,7 @@ initialize_data (void)
 					       NULL);
 
 	migrate_options_directory ();
+	bamboozip_migrate_legacy_settings ();
 	register_commands ();
 	compute_supported_archive_types ();
 }

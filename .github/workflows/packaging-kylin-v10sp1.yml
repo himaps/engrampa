@@ -1,6 +1,6 @@
 name: packaging-kylin-v10sp1
 
-# 面向银河麒麟 V10 SP1 (arm64) 的 engrampa 构建与离线包打包。
+# 面向银河麒麟 V10 SP1 (arm64) 的 BambooZIP 构建与离线包打包。
 # 基线: ubuntu:20.04 (focal) —— 与麒麟 V10 SP1 同源(glibc 2.31 / GCC 9.3 / 包名一致)。
 # 详见 packaging/kylin/v10sp1/README.md
 
@@ -55,7 +55,7 @@ jobs:
         # 注意: ubuntu:20.04 容器内无 git,submodule 拉不动也无需拉 —— 
         # build-main.sh 自己按钉住的 SHA 获取 mate-submodules
 
-      - name: Build main engrampa deb
+      - name: Build main bamboozip deb
         run: |
           bash packaging/kylin/v10sp1/build-main.sh
 
@@ -67,12 +67,12 @@ jobs:
         run: |
           ls -lh dist/ dist/verify-baseline/ dist/verify-baseline-kylin/
           cd dist && sha256sum *.deb verify-baseline/*.deb verify-baseline-kylin/*.deb > SHA256SUMS && cat SHA256SUMS
-          dpkg-deb -I engrampa_*.deb | sed -n '1,30p'
+          dpkg-deb -I bamboozip_*.deb | sed -n '1,30p'
 
       - name: Upload dist artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: engrampa-kylin-v10sp1-arm64
+          name: bamboozip-kylin-v10sp1-arm64
           path: |
             dist/*.deb
             dist/verify-baseline/*.deb
@@ -94,7 +94,7 @@ jobs:
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
-          name: engrampa-kylin-v10sp1-arm64
+          name: bamboozip-kylin-v10sp1-arm64
           path: dist
 
       - name: Verify offline bundle (install + ldd gate + zero-upgrade assertion)
@@ -117,7 +117,7 @@ jobs:
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
-          name: engrampa-kylin-v10sp1-arm64
+          name: bamboozip-kylin-v10sp1-arm64
           path: dist
 
       - name: Verify offline bundle on real Kylin (skip xvfb - no Kylin apt access)
@@ -133,7 +133,7 @@ jobs:
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
-          name: engrampa-kylin-v10sp1-arm64
+          name: bamboozip-kylin-v10sp1-arm64
           path: dist
 
       - name: Generate checksums
@@ -145,5 +145,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF##*/}"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "engrampa $TAG (kylin v10sp1 arm64)" --generate-notes
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "bamboozip $TAG (kylin v10sp1 arm64)" --generate-notes
           gh release upload "$TAG" dist/*.deb dist/SHA256SUMS --clobber

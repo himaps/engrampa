@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 组装 engrampa-offline 离线安装包(面向银河麒麟 V10 SP1 arm64)
+# 组装 bamboozip-offline 离线安装包(面向银河麒麟 V10 SP1 arm64)
 #
 # 运行环境: ubuntu:20.04 (focal) 容器, root, 在 build-main.sh 成功之后。
-# 离线包 = engrampa 主 deb + 运行时依赖闭包(deps/*.deb) + 只装缺失的安装脚本。
+# 离线包 = BambooZIP 主 deb + 运行时依赖闭包(deps/*.deb) + 只装缺失的安装脚本。
 #
 # 闭包算法(与项目麒麟适配指南一致):
-#   种子 = 主包 Depends 的 ELF 依赖 + 外部工具包(engrampa 以子进程方式调用,
+#   种子 = 主包 Depends 的 ELF 依赖 + 外部工具包(BambooZIP 以子进程方式调用,
 #          ldd 闭包带不上,必须显式列清单) ;
 #   展开 = apt-cache depends --recurse 递归取全量传递依赖 ;
 #   剔除 = Essential=yes + 系统核心黑名单(glibc/systemd/dbus/PAM/udev/login/passwd),
@@ -18,7 +18,7 @@ SRC_ROOT="$(cd "$SRC_ROOT" && pwd)"
 
 VERSION="${ENGRAMPA_PKG_VERSION:-1.28.5-1kylin1}"
 ARCH="$(dpkg --print-architecture)"
-MAIN_DEB="$SRC_ROOT/dist/engrampa_${VERSION}_${ARCH}.deb"
+MAIN_DEB="$SRC_ROOT/dist/bamboozip_${VERSION}_${ARCH}.deb"
 DIST_OUT="$SRC_ROOT/dist"
 OFFLINE_ROOT="$SRC_ROOT/offline-root"
 CACHE_DIR="$SRC_ROOT/offline-cache"
@@ -439,56 +439,56 @@ download_verify_baseline() {
 assemble() {
     log "assembling offline deb root"
     rm -rf "$OFFLINE_ROOT"
-    install -d "$OFFLINE_ROOT/usr/lib/engrampa-offline/debs"
-    install -d "$OFFLINE_ROOT/usr/lib/engrampa-offline/debs-kylin"
-    install -d "$OFFLINE_ROOT/usr/lib/engrampa-offline/pkgs"
-    install -d "$OFFLINE_ROOT/usr/share/doc/engrampa-offline"
+    install -d "$OFFLINE_ROOT/usr/lib/bamboozip-offline/debs"
+    install -d "$OFFLINE_ROOT/usr/lib/bamboozip-offline/debs-kylin"
+    install -d "$OFFLINE_ROOT/usr/lib/bamboozip-offline/pkgs"
+    install -d "$OFFLINE_ROOT/usr/share/doc/bamboozip-offline"
     install -d "$OFFLINE_ROOT/DEBIAN"
 
-    install -m 644 "$CACHE_DIR"/*.deb "$OFFLINE_ROOT/usr/lib/engrampa-offline/debs/"
-    install -m 644 "$DIST_OUT"/kylin-debs/*.deb "$OFFLINE_ROOT/usr/lib/engrampa-offline/debs-kylin/"
-    install -m 644 "$MAIN_DEB" "$OFFLINE_ROOT/usr/lib/engrampa-offline/pkgs/"
+    install -m 644 "$CACHE_DIR"/*.deb "$OFFLINE_ROOT/usr/lib/bamboozip-offline/debs/"
+    install -m 644 "$DIST_OUT"/kylin-debs/*.deb "$OFFLINE_ROOT/usr/lib/bamboozip-offline/debs-kylin/"
+    install -m 644 "$MAIN_DEB" "$OFFLINE_ROOT/usr/lib/bamboozip-offline/pkgs/"
     install -m 755 "$SCRIPT_DIR/install-offline.sh" \
-        "$OFFLINE_ROOT/usr/lib/engrampa-offline/install-offline.sh"
+        "$OFFLINE_ROOT/usr/lib/bamboozip-offline/install-offline.sh"
     install -m 644 "$SRC_ROOT/COPYING" \
-        "$OFFLINE_ROOT/usr/share/doc/engrampa-offline/copyright"
+        "$OFFLINE_ROOT/usr/share/doc/bamboozip-offline/copyright"
 
     # manifest:包名/版本/校验和,供目标机审计
     {
-        echo "# engrampa-offline $VERSION ($ARCH) dependency closure"
-        ( cd "$OFFLINE_ROOT/usr/lib/engrampa-offline" && \
+        echo "# bamboozip-offline $VERSION ($ARCH) dependency closure"
+        ( cd "$OFFLINE_ROOT/usr/lib/bamboozip-offline" && \
           sha256sum debs/*.deb debs-kylin/*.deb pkgs/*.deb )
-    } > "$OFFLINE_ROOT/usr/lib/engrampa-offline/manifest.txt"
+    } > "$OFFLINE_ROOT/usr/lib/bamboozip-offline/manifest.txt"
 
     sed -e "s/@@VERSION@@/$VERSION/g" -e "s/@@ARCH@@/$ARCH/g" \
         "$SCRIPT_DIR/control/offline/control.in" > "$OFFLINE_ROOT/DEBIAN/control"
     install -m 755 "$SCRIPT_DIR/control/offline/postinst" "$OFFLINE_ROOT/DEBIAN/postinst"
 
     dpkg-deb --build --root-owner-group "$OFFLINE_ROOT" \
-        "$DIST_OUT/engrampa-offline_${VERSION}_${ARCH}.deb" || die "dpkg-deb failed"
+        "$DIST_OUT/bamboozip-offline_${VERSION}_${ARCH}.deb" || die "dpkg-deb failed"
 }
 
 # ------------------------------------------------------- 载荷自检
 selfcheck() {
-    local deb="$DIST_OUT/engrampa-offline_${VERSION}_${ARCH}.deb"
+    local deb="$DIST_OUT/bamboozip-offline_${VERSION}_${ARCH}.deb"
     log "payload self-check on $(basename "$deb")"
     local listing
     listing="$(dpkg-deb -c "$deb")"
 
     # dpkg-deb -c 的路径带 ./ 前缀,按路径后缀+行尾锚定;不用 grep -q(SIGPIPE 红线)
-    printf '%s\n' "$listing" | grep "usr/lib/engrampa-offline/install-offline.sh\$" >/dev/null \
+    printf '%s\n' "$listing" | grep "usr/lib/bamboozip-offline/install-offline.sh\$" >/dev/null \
         || die "self-check: install-offline.sh NOT in deb"
-    printf '%s\n' "$listing" | grep "usr/lib/engrampa-offline/manifest.txt\$" >/dev/null \
+    printf '%s\n' "$listing" | grep "usr/lib/bamboozip-offline/manifest.txt\$" >/dev/null \
         || die "self-check: manifest NOT in deb"
-    printf '%s\n' "$listing" | grep "usr/lib/engrampa-offline/pkgs/engrampa_${VERSION}_${ARCH}.deb\$" >/dev/null \
-        || die "self-check: engrampa main deb NOT in offline bundle"
+    printf '%s\n' "$listing" | grep "usr/lib/bamboozip-offline/pkgs/bamboozip_${VERSION}_${ARCH}.deb\$" >/dev/null \
+        || die "self-check: bamboozip main deb NOT in offline bundle"
 
     local n
-    n="$(printf '%s\n' "$listing" | grep -c 'usr/lib/engrampa-offline/debs/.*\.deb$')"
+    n="$(printf '%s\n' "$listing" | grep -c 'usr/lib/bamboozip-offline/debs/.*\.deb$')"
     [ "$n" -gt 0 ] || die "self-check: dependency closure empty"
     log "closure debs in bundle: $n"
 
-    printf '%s\n' "$listing" | grep "usr/lib/engrampa-offline/debs-kylin/libobjc4_" >/dev/null \
+    printf '%s\n' "$listing" | grep "usr/lib/bamboozip-offline/debs-kylin/libobjc4_" >/dev/null \
         || die "self-check: Kylin libobjc4 NOT in debs-kylin/"
 
     # required 工具逐个断言(指南:曾发生离线包漏拷本体,靠自检兜底)
@@ -497,7 +497,7 @@ selfcheck() {
         case "$p" in ''|'#'*) continue ;; esac
         p="$(echo "$p" | xargs)"
         [ "$level" = "required" ] || continue
-        printf '%s\n' "$listing" | grep "usr/lib/engrampa-offline/debs/${p}_" >/dev/null \
+        printf '%s\n' "$listing" | grep "usr/lib/bamboozip-offline/debs/${p}_" >/dev/null \
             || die "self-check: required tool '$p' NOT in closure"
     done < "$SCRIPT_DIR/external-tools.list"
     log "payload self-check passed"
@@ -515,7 +515,7 @@ main() {
         || die "verify-baseline fixtures empty"
     ls "$DIST_OUT"/verify-baseline-kylin/*.deb >/dev/null 2>&1 \
         || die "verify-baseline-kylin fixtures empty"
-    log "DONE: $DIST_OUT/engrampa-offline_${VERSION}_${ARCH}.deb"
+    log "DONE: $DIST_OUT/bamboozip-offline_${VERSION}_${ARCH}.deb"
     log "cleaning intermediates"
     rm -rf "$CACHE_DIR" "$OFFLINE_ROOT"
 }

@@ -59,7 +59,7 @@ if libjson_glib_dep.found()
   source_files += [ 'fr-command-unarchiver.c' ]
 endif
 
-gresource_files = gnome.compile_resources('fr-resources', 'engrampa.gresource.xml', c_name : 'fr')
+gresource_files = gnome.compile_resources('fr-resources', 'bamboozip.gresource.xml', c_name : 'fr')
 
 marshal_files = gnome.genmarshal('fr-marshal', prefix : 'fr_marshal', sources : 'fr-marshal.list' )
 
@@ -69,7 +69,7 @@ enum_files = gnome.mkenums_simple('fr-enum-types',
 
 # Build targets
 
-executable('engrampa',
+executable('bamboozip',
   sources : [
     config_file,
     source_files,

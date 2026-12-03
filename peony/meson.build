@@ -29,8 +29,8 @@ if get_option('peony-actions') and cpp_found
 
     if moc.found()
       moc_gen = custom_target('peony-plugin-moc',
-        input: 'peony-engrampa-plugin.h',
-        output: 'moc_peony-engrampa-plugin.cpp',
+        input: 'peony-bamboozip-plugin.h',
+        output: 'moc_peony-bamboozip-plugin.cpp',
         command: [moc,
                   '-I' + qt5_inc,
                   '-I' + qt5_inc / 'QtCore',
@@ -39,8 +39,8 @@ if get_option('peony-actions') and cpp_found
                   '-I/usr/include',
                   '@INPUT@', '-o', '@OUTPUT@'])
 
-      shared_module('peony-menu-plugin-engrampa',
-        ['peony-engrampa-plugin.cpp', moc_gen],
+      shared_module('peony-menu-plugin-bamboozip',
+        ['peony-bamboozip-plugin.cpp', moc_gen],
         dependencies: [qt5core_dep, qt5gui_dep, qt5widgets_dep],
         include_directories: config_inc,
         install: true,

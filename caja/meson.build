@@ -1,4 +1,4 @@
-shared_module('caja-engrampa',
+shared_module('caja-bamboozip',
   sources : [
     'caja-engrampa.c',
     'engrampa-module.c'
@@ -22,14 +22,14 @@ desktop_data = configuration_data()
 desktop_data.set('VERSION', meson.project_version())
 desktop_data.set('PACKAGE_URL', 'https://mate-desktop.org')
 desktop_in_file = configure_file(
-  input : 'libcaja-engrampa.caja-extension.desktop.in.in',
-  output : 'libcaja-engrampa.caja-extension.desktop.in',
+  input : 'libcaja-bamboozip.caja-extension.desktop.in.in',
+  output : 'libcaja-bamboozip.caja-extension.desktop.in',
   configuration : desktop_data
 )
 
 i18n.merge_file(
   input : desktop_in_file,
-  output : 'libcaja-engrampa.caja-extension',
+  output : 'libcaja-bamboozip.caja-extension',
   type : 'desktop',
   po_dir : po_dir,
   install : true,

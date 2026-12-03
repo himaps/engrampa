@@ -1,6 +1,6 @@
 /* -*- Mode: C++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*- */
 /*
- * Engrampa 的 peony-qt(UKUI 文件管理器)右键菜单插件
+ * BambooZIP 的 peony-qt(UKUI 文件管理器)右键菜单插件
  *
  * Copyright (C) 2026 Free Software Foundation, Inc.
  *
@@ -10,7 +10,7 @@
  * (at your option) any later version.
  */
 
-#include "peony-engrampa-plugin.h"
+#include "peony-bamboozip-plugin.h"
 
 #include <QProcess>
 #include <QUrl>
@@ -18,12 +18,12 @@
 #include <ctime>
 
 /*
- * 注意: 本插件不 include glib/gio —— Qt 的 signals 宏会与
+ * 注意: 本插件不 include glib —— Qt 的 signals 宏会与
  * gdbusintrospection.h 的 signals 成员冲突(qobjectdefs.h 定义
  * #define signals Q_SIGNALS)。gsettings 读取经 QProcess 调 CLI 完成。
  */
 
-/* ---------- 与 engrampa 主程序 src/naming-template.c 同义的展开 ---------- */
+/* ---------- 与主程序 src/naming-template.c 同义的展开 ---------- */
 
 static QString
 expand_template (const QString &tmpl, const QString &name)
@@ -39,7 +39,7 @@ expand_template (const QString &tmpl, const QString &name)
 	return name;
 }
 
-/* gsettings get 经 CLI:输出形如 'value'(带单引号与换行) */
+/* gsettings get 经 CLI:输出形如 'value'(带单引号) */
 static QString
 gsettings_get_string (const char *key)
 {
@@ -49,7 +49,7 @@ gsettings_get_string (const char *key)
 
 	p.start (QStringLiteral ("gsettings"),
 		 QStringList () << QStringLiteral ("get")
-				<< QStringLiteral ("org.mate.engrampa.dialogs.batch-add")
+				<< QStringLiteral ("org.mate.bamboozip.dialogs.batch-add")
 				<< QLatin1String (key));
 	if (! p.waitForStarted (2000) || ! p.waitForFinished (3000))
 		return QString ();
@@ -57,8 +57,6 @@ gsettings_get_string (const char *key)
 	out = QString::fromUtf8 (p.readAllStandardOutput ()).trimmed ();
 	if (out.size () >= 2 && out.startsWith (QLatin1Char ('\'')) && out.endsWith (QLatin1Char ('\'')))
 		v = out.mid (1, out.size () - 2);
-	else if (out.startsWith (QLatin1String ("@s ")))
-		v = out.mid (3).trimmed ();
 	else
 		v = out;
 	if (v.startsWith (QLatin1Char ('\'')) && v.endsWith (QLatin1Char ('\'')) && v.size () >= 2)
@@ -102,14 +100,14 @@ has_archive_ext (const QString &name)
 
 /* ---------- 插件主体 ---------- */
 
-PeonyEngrampaPlugin::PeonyEngrampaPlugin (QObject *parent) : QObject (parent)
+PeonyBamboozipPlugin::PeonyBamboozipPlugin (QObject *parent) : QObject (parent)
 {
 }
 
 QList<QAction *>
-PeonyEngrampaPlugin::menuActions (Peony::MenuPluginInterface::Types types,
-				  const QString                   &uri,
-				  const QStringList               &selectionUris)
+PeonyBamboozipPlugin::menuActions (Peony::MenuPluginInterface::Types types,
+				   const QString                   &uri,
+				   const QStringList               &selectionUris)
 {
 	QList<QAction *> actions;
 
@@ -125,11 +123,11 @@ PeonyEngrampaPlugin::menuActions (Peony::MenuPluginInterface::Types types,
 	    && has_archive_ext (QUrl (selectionUris.first ()).fileName ()))
 		return actions;
 
-	QString tmpl    = gsettings_get_string ("naming-template");
-	QString defExt  = gsettings_get_string ("default-extension");
-	QString base    = base_name_for (selectionUris);
-	QString name    = expand_template (tmpl.isEmpty () ? QStringLiteral ("${NAME}") : tmpl, base);
-	QString shown   = name;
+	QString tmpl      = gsettings_get_string ("naming-template");
+	QString defExt    = gsettings_get_string ("default-extension");
+	QString base      = base_name_for (selectionUris);
+	QString name      = expand_template (tmpl.isEmpty () ? QStringLiteral ("${NAME}") : tmpl, base);
+	QString shown     = name;
 	QString parentDir = QUrl (selectionUris.first ())
 				.adjusted (QUrl::RemoveFilename | QUrl::StripTrailingSlash)
 				.toString ();
@@ -139,23 +137,23 @@ PeonyEngrampaPlugin::menuActions (Peony::MenuPluginInterface::Types types,
 
 	QStringList uris = selectionUris;
 
-	QAction *instant = new QAction (QStringLiteral ("压缩为 %1").arg (shown), nullptr);
+	QAction *instant = new QAction (QStringLiteral ("压缩为 %1").arg (shown), NULL);
 	instant->setIcon (QIcon::fromTheme (QStringLiteral ("package-x-generic")));
 	connect (instant, &QAction::triggered, [uris, parentDir] () {
 		QStringList args;
 
 		args << ("--default-dir=" + parentDir) << "--instant-add" << uris;
-		QProcess::startDetached (QStringLiteral ("engrampa"), args);
+		QProcess::startDetached (QStringLiteral ("bamboozip"), args);
 	});
 	actions << instant;
 
-	QAction *encrypted = new QAction (QStringLiteral ("压缩为加密压缩文件"), nullptr);
+	QAction *encrypted = new QAction (QStringLiteral ("压缩为加密压缩文件"), NULL);
 	encrypted->setIcon (QIcon::fromTheme (QStringLiteral ("package-x-generic")));
 	connect (encrypted, &QAction::triggered, [uris, parentDir] () {
 		QStringList args;
 
 		args << ("--default-dir=" + parentDir) << "--instant-add" << "--encrypt" << uris;
-		QProcess::startDetached (QStringLiteral ("engrampa"), args);
+		QProcess::startDetached (QStringLiteral ("bamboozip"), args);
 	});
 	actions << encrypted;
 

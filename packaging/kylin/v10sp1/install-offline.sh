@@ -1,22 +1,21 @@
 #!/bin/bash
-# engrampa-offline 目标机安装脚本 —— 麒麟 V10 SP1 (arm64)
+# bamboozip-offline 目标机安装脚本 —— 麒麟 V10 SP1 (arm64)
 #
 # 铁律(与项目麒麟适配指南一致):
 #   1. 依赖闭包只装"目标机缺失"的包,绝不升级/替换任何已安装包
 #      (没有任何版本比较后的"升级"分支);
-#   2. 唯一例外是应用本体 engrampa:安装它正是运行本脚本的目的,
-#      属用户显式升级意图;
+#   2. BambooZIP 与预装 engrampa 不同包名,dpkg 层面共存,互不覆盖;
 #   3. 装完 ldd 复验,报告"全部就绪"或"仍缺清单",不静默失败。
 #
-# 用法: sudo /usr/lib/engrampa-offline/install-offline.sh
-#   ENGRAMPA_OFFLINE_YES=1 跳过交互确认(CI 用)
+# 用法: sudo /usr/lib/bamboozip-offline/install-offline.sh
+#   BAMBOOZIP_OFFLINE_YES=1 跳过交互确认(CI 用)
 set -u
 
-DIR=/usr/lib/engrampa-offline
-LOG=/var/log/engrampa-offline-install.log
+DIR=/usr/lib/bamboozip-offline
+LOG=/var/log/bamboozip-offline-install.log
 
-log()  { echo "[engrampa-offline] $*" | tee -a "$LOG"; }
-die()  { echo "[engrampa-offline] ERROR: $*" | tee -a "$LOG" >&2; exit 1; }
+log()  { echo "[bamboozip-offline] $*" | tee -a "$LOG"; }
+die()  { echo "[bamboozip-offline] ERROR: $*" | tee -a "$LOG" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "must run as root (sudo)"
 
@@ -26,9 +25,9 @@ PKGS_DIR="$DIR/pkgs"
 [ -d "$PKGS_DIR" ] || die "$PKGS_DIR missing"
 
 # ---------------------------------------------------------------- 提醒与确认
-INSTALLED_VER="$(dpkg-query -W -f='${Version}' engrampa 2>/dev/null || true)"
-MAIN_DEB="$(ls "$PKGS_DIR"/engrampa_*.deb 2>/dev/null | head -1)"
-[ -n "$MAIN_DEB" ] || die "engrampa main deb not found in $PKGS_DIR"
+INSTALLED_VER="$(dpkg-query -W -f='${Version}' bamboozip 2>/dev/null || true)"
+MAIN_DEB="$(ls "$PKGS_DIR"/bamboozip_*.deb 2>/dev/null | head -1)"
+[ -n "$MAIN_DEB" ] || die "bamboozip main deb not found in $PKGS_DIR"
 MAIN_VER="$(dpkg-deb -f "$MAIN_DEB" Version)"
 ARCH_DEB="$(dpkg-deb -f "$MAIN_DEB" Architecture)"
 [ "$ARCH_DEB" = "$(dpkg --print-architecture)" ] \
@@ -36,22 +35,19 @@ ARCH_DEB="$(dpkg-deb -f "$MAIN_DEB" Architecture)"
 
 if [ -n "$INSTALLED_VER" ] && [ "$INSTALLED_VER" != "$MAIN_VER" ]; then
     log "================================================================"
-    log "检测到本机已安装 engrampa $INSTALLED_VER,即将替换为 $MAIN_VER。"
-    log "如需回滚能力,现在终止并先执行备份:"
-    log "  sudo apt install dpkg-repack && dpkg-repack engrampa"
+    log "检测到本机已安装 BambooZIP $INSTALLED_VER,即将升级为 $MAIN_VER(重跑安装)。"
     log "================================================================"
-    if [ "${ENGRAMPA_OFFLINE_YES:-0}" != "1" ]; then
+    if [ "${BAMBOOZIP_OFFLINE_YES:-0}" != "1" ]; then
         if [ -t 0 ]; then
-            read -r -p "继续安装并覆盖? [y/N] " ans
+            read -r -p "继续? [y/N] " ans
             case "$ans" in
                 y|Y|yes|YES) ;;
                 *) die "aborted by user" ;;
             esac
         else
-            die "非交互环境(systemd-run)检测到预装 engrampa $INSTALLED_VER 将被覆盖。
-  为防误替换,自动安装已中止。请确认后手动执行:
-      sudo ENGRAMPA_OFFLINE_YES=1 $0
-  (建议先 dpkg-repack engrampa 备份以便回滚)"
+            die "非交互环境(systemd-run)检测到已装 BambooZIP $INSTALLED_VER。
+  为防误操作,自动安装已中止。请确认后手动执行:
+      sudo BAMBOOZIP_OFFLINE_YES=1 $0"
         fi
     fi
 fi
@@ -101,7 +97,7 @@ if [ "${#TO_INSTALL[@]}" -gt 0 ]; then
         dpkg -i -- "${TO_INSTALL[@]}" >>"$LOG" 2>&1 || true
     fi
     if ! dpkg --configure -a >>"$LOG" 2>&1; then
-        echo "[engrampa-offline] dpkg --configure -a FAILED. Error context from $LOG:" >&2
+        echo "[bamboozip-offline] dpkg --configure -a FAILED. Error context from $LOG:" >&2
         grep -inE -B2 -A8 'error|fail' "$LOG" | tail -80 >&2 || true
         die "configure stage failed for dependency closure - see $LOG"
     fi
@@ -112,7 +108,7 @@ if [ "${#TO_INSTALL[@]}" -gt 0 ]; then
         [ "$st" = "install ok installed" ] || BAD_STATE="$BAD_STATE $p"
     done
     if [ -n "$BAD_STATE" ]; then
-        echo "[engrampa-offline] packages not fully configured after install:$BAD_STATE" >&2
+        echo "[bamboozip-offline] packages not fully configured after install:$BAD_STATE" >&2
         dpkg --audit >&2 || true
         die "dependency closure incomplete - see $LOG"
     fi
@@ -134,7 +130,7 @@ if [ "${#TO_INSTALL_OBJC[@]}" -gt 0 ] || [ "${#KYLIN_DEBS[@]}" -gt 0 ]; then
     if [ "$UNAR_STATE" = "install ok installed" ]; then
         log "target-specific batch installed (unar/RAR support active)"
     else
-        echo "[engrampa-offline] WARNING: target-specific batch failed on this machine." >&2
+        echo "[bamboozip-offline] WARNING: target-specific batch failed on this machine." >&2
         echo "  unar (RAR 支撑) 及 gnustep 依赖未能配置,常见原因:本机 gcc-10-base" >&2
         echo "  版本与麒麟归档的 libobjc4 钉死版本不一致。其余功能不受影响。" >&2
         grep -inE -B2 -A8 'error|dependency problems' "$LOG" | tail -40 >&2 || true
@@ -142,16 +138,16 @@ if [ "${#TO_INSTALL_OBJC[@]}" -gt 0 ] || [ "${#KYLIN_DEBS[@]}" -gt 0 ]; then
     fi
 fi
 
-# ------------------------------------------------ 应用本体(显式升级意图)
-log "installing engrampa $MAIN_VER (this is the point of this bundle)"
+# ------------------------------------------------ 应用本体
+log "installing bamboozip $MAIN_VER (this is the point of this bundle)"
 dpkg -i -- "$MAIN_DEB" >>"$LOG" 2>&1 \
-    || die "dpkg -i failed for engrampa main deb - see $LOG"
+    || die "dpkg -i failed for bamboozip main deb - see $LOG"
 dpkg --configure -a >>"$LOG" 2>&1 || true
 
 # ---------------------------------------------------------------- 复验
 log "verifying ..."
 
-MISSING_LIBS="$(ldd /usr/bin/engrampa 2>/dev/null | grep 'not found' || true)"
+MISSING_LIBS="$(ldd /usr/bin/bamboozip 2>/dev/null | grep 'not found' || true)"
 if [ -n "$MISSING_LIBS" ]; then
     log "ldd check FAILED - unresolved libraries:"
     echo "$MISSING_LIBS" | tee -a "$LOG"
@@ -159,11 +155,11 @@ if [ -n "$MISSING_LIBS" ]; then
 fi
 log "ldd check: OK (no 'not found')"
 
-VER_OUT="$(/usr/bin/engrampa --version 2>/dev/null || true)"
+VER_OUT="$(/usr/bin/bamboozip --version 2>/dev/null || true)"
 APP_VER="${MAIN_VER%%-*}"   # deb 版本取上游部分(1.28.5-1kylin1 -> 1.28.5)
 case "$VER_OUT" in
-    *"$APP_VER"*) log "engrampa --version: $VER_OUT" ;;
-    *) die "engrampa --version unexpected: '$VER_OUT' (expected $APP_VER)" ;;
+    *"$APP_VER"*) log "bamboozip --version: $VER_OUT" ;;
+    *) die "bamboozip --version unexpected: '$VER_OUT' (expected $APP_VER)" ;;
 esac
 
 MISSING_TOOLS=""

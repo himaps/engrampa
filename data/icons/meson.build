@@ -1,8 +1,13 @@
 apps_icons = [
-  ['16x16', 'engrampa.png'],
-  ['22x22', 'engrampa.png'],
-  ['24x24', 'engrampa.png'],
-  ['32x32', 'engrampa.png'],
+  ['16x16', 'bamboozip.png'],
+  ['22x22', 'bamboozip.png'],
+  ['24x24', 'bamboozip.png'],
+  ['32x32', 'bamboozip.png'],
+  ['48x48', 'bamboozip.png'],
+  ['64x64', 'bamboozip.png'],
+  ['128x128', 'bamboozip.png'],
+  ['256x256', 'bamboozip.png'],
+  ['512x512', 'bamboozip.png'],
 ]
 
 actions_icons = [

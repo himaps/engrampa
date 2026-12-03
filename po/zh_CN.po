@@ -93,8 +93,8 @@ msgstr "显示会话管理选项"
 
 #: data/engrampa.appdata.xml.in.in:7 data/engrampa.desktop.in.in:3
 #: src/main.c:47
-msgid "Engrampa Archive Manager"
-msgstr "Engrampa 归档管理器"
+msgid "BambooZIP Archive Manager"
+msgstr "BambooZIP 归档管理器"
 
 #: data/engrampa.appdata.xml.in.in:8
 msgid "An Archive Manager for the MATE desktop environment"
@@ -105,13 +105,13 @@ msgid ""
 "Engrampa is an archive manager for the MATE environment. It allows you to "
 "create and modify archives, view the contents of an archive, view a file "
 "contained in an archive, and extract files from archive."
-msgstr "Engrampa 是 MATE 环境的归档管理器。可用来创建或修改归档、查看归档的内容、查看归档中包含的文件，以及从归档中提取文件。"
+msgstr "BambooZIP 是 MATE 环境的归档管理器。可用来创建或修改归档、查看归档的内容、查看归档中包含的文件，以及从归档中提取文件。"
 
 #: data/engrampa.appdata.xml.in.in:15
 msgid ""
 "Engrampa is only a front-end (a graphical interface) to archiving programs "
 "like tar and zip. The supported file types are:"
-msgstr "Engrampa 只是归档程序如 tar 和 zip 的一个前端（图形界面）。受支持的文件类型有："
+msgstr "BambooZIP 只是归档程序如 tar 和 zip 的一个前端（图形界面）。受支持的文件类型有："
 
 #: data/engrampa.appdata.xml.in.in:20
 msgid "7-Zip Compressed File (.7z)"
@@ -442,8 +442,8 @@ msgstr "使用选择的对象创建一个压缩的归档"
 
 #: caja/libcaja-engrampa.caja-extension.desktop.in.in:5 src/main.c:340
 #: src/server.c:452
-msgid "Engrampa"
-msgstr "Engrampa"
+msgid "BambooZIP"
+msgstr "BambooZIP"
 
 #: caja/libcaja-engrampa.caja-extension.desktop.in.in:6
 msgid "Allows to create and extract archives"

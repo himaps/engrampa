@@ -1,10 +1,10 @@
 #!/bin/sh
-# engrampa main package postinst
+# bamboozip main package postinst
 set -e
 
 # 载荷自检:包体缺失要大声报错,而不是静默跳过后续检查
-if [ ! -x /usr/bin/engrampa ]; then
-    echo "ERROR: /usr/bin/engrampa missing - engrampa package payload is broken!" >&2
+if [ ! -x /usr/bin/bamboozip ]; then
+    echo "ERROR: /usr/bin/bamboozip missing - bamboozip package payload is broken!" >&2
     exit 1
 fi
 

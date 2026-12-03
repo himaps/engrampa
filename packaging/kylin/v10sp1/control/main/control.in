@@ -1,4 +1,4 @@
-Package: engrampa
+Package: bamboozip
 Version: @@VERSION@@
 Architecture: @@ARCH@@
 Maintainer: himaps <himaps@users.noreply.github.com>
@@ -7,15 +7,19 @@ Priority: optional
 Depends: @@DEPENDS@@
 Recommends: @@RECOMMENDS@@
 Homepage: https://mate-desktop.org
-Description: MATE archive manager for Kylin V10 SP1
- Engrampa 1.28.5 archive manager, built on the same (Ubuntu 20.04/focal)
- baseline as Kylin V10 SP1 desktop.
+Description: BambooZIP archive manager for Kylin V10 SP1
+ BambooZIP 1.28.5 archive manager (engrampa 1.28.5 derivative), built on
+ the same (Ubuntu 20.04/focal) baseline as Kylin V10 SP1 desktop.
  .
- Supports drag-and-drop extraction to file manager/desktop, double-click
- open (with change write-back into the archive), and auto-unit size
- display.
+ Package name differs from the preinstalled engrampa, so both coexist
+ at the dpkg level without overwriting system files.
+ .
+ Supports BandiZip-style naming templates and WinRAR-style preset
+ passwords, one-click compress actions in caja/peony context menus,
+ drag-and-drop extraction, double-click open with change write-back,
+ and auto-unit size display.
  .
  External format backends (p7zip, zip/unzip, unar, cpio, ...) are
- installed on demand via Recommends or by engrampa-offline.
- 面向银河麒麟 V10 SP1 (arm64) 的 Engrampa 1.28.5 归档管理器。
- 与目标系统同源构建(Ubuntu 20.04 基线, glibc 2.31)。
+ installed on demand via Recommends or by bamboozip-offline.
+ 面向银河麒麟 V10 SP1 (arm64) 的 BambooZIP 归档管理器(engrampa 衍生版)。
+ 包名与预装 engrampa 不同,dpkg 层面共存,不覆盖系统文件。

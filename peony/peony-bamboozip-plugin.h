@@ -1,12 +1,8 @@
 /* -*- Mode: C++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*- */
 /*
- * Engrampa 的 peony-qt(UKUI 文件管理器)右键菜单插件
+ * BambooZIP 的 peony-qt(UKUI 文件管理器)右键菜单插件
  *
- * 提供两个一步到位压缩项:
- *   压缩为 <模板展开名>  —— BandiZip 式命名模板,不弹对话框
- *   压缩为加密压缩文件    —— WinRAR 式预设密码,不弹对话框
- * 实际压缩逻辑由 engrampa --instant-add [--encrypt] 完成
- * (见 engrampa 主程序 src/dlg-batch-add.c)。
+ * Copyright (C) 2026 Free Software Foundation, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -14,8 +10,8 @@
  * (at your option) any later version.
  */
 
-#ifndef PEONY_ENGRAMPA_PLUGIN_H
-#define PEONY_ENGRAMPA_PLUGIN_H
+#ifndef PEONY_BAMBOOZIP_PLUGIN_H
+#define PEONY_BAMBOOZIP_PLUGIN_H
 
 #include <QObject>
 #include <QAction>
@@ -27,34 +23,34 @@
 #include "peony-qt/plugin-iface.h"
 #include "peony-qt/menu-plugin-iface.h"
 
-class PeonyEngrampaPlugin : public QObject, public Peony::MenuPluginInterface
+class PeonyBamboozipPlugin : public QObject, public Peony::MenuPluginInterface
 {
     Q_OBJECT
     Q_INTERFACES(Peony::MenuPluginInterface)
     Q_PLUGIN_METADATA(IID "org.ukui.peony-qt.plugin-iface.MenuPluginInterface")
 
 public:
-    explicit PeonyEngrampaPlugin(QObject *parent = nullptr);
+    explicit PeonyBamboozipPlugin (QObject *parent = nullptr);
 
     Peony::PluginInterface::PluginType pluginType() override {
         return Peony::PluginInterface::MenuPlugin;
     }
-    const QString name() override { return QStringLiteral("Engrampa Compress Plugin"); }
+    const QString name() override { return QStringLiteral ("BambooZIP Compress Plugin"); }
     const QString description() override {
-        return QStringLiteral("One-click compress actions powered by engrampa");
+        return QStringLiteral ("One-click compress actions powered by BambooZIP");
     }
-    const QIcon icon() override { return QIcon::fromTheme(QStringLiteral("engrampa")); }
+    const QIcon icon() override { return QIcon::fromTheme (QStringLiteral ("bamboozip")); }
     void setEnable(bool enable) override { m_enabled = enable; }
     bool isEnable() override { return m_enabled; }
 
-    QString testPlugin() override { return QStringLiteral("ok"); }
+    QString testPlugin() override { return QStringLiteral ("ok"); }
 
     QList<QAction *> menuActions(Peony::MenuPluginInterface::Types types,
-                                 const QString &uri,
-                                 const QStringList &selectionUris) override;
+                                 const QString                   &uri,
+                                 const QStringList               &selectionUris) override;
 
 private:
     bool m_enabled = true;
 };
 
-#endif /* PEONY_ENGRAMPA_PLUGIN_H */
+#endif /* PEONY_BAMBOOZIP_PLUGIN_H */

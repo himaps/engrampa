@@ -27,7 +27,8 @@
 #include "typedefs.h"
 #include "fr-window.h"
 
-#define ENGRAMPA_SCHEMA			"org.mate.engrampa"
+/* BambooZIP: schema id 与预装 engrampa 解耦(值改、宏名保留以减小 diff) */
+#define ENGRAMPA_SCHEMA			"org.mate.bamboozip"
 #define ENGRAMPA_SCHEMA_LISTING		ENGRAMPA_SCHEMA	".listing"
 #define ENGRAMPA_SCHEMA_UI		ENGRAMPA_SCHEMA	".ui"
 #define ENGRAMPA_SCHEMA_GENERAL		ENGRAMPA_SCHEMA	".general"
@@ -82,6 +83,9 @@
 
 #define CAJA_SCHEMA			"org.mate.caja.preferences"
 #define CAJA_CLICK_POLICY		"click-policy"
+
+/* BambooZIP: 首次启动时从旧 engrampa schema 一次性迁移命名模板/预设密码 */
+void bamboozip_migrate_legacy_settings (void);
 
 void pref_util_save_window_geometry (GtkWindow *window,
                                      const char *dialog_id);

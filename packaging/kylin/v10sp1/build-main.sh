@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 构建 engrampa 主 deb(面向银河麒麟 V10 SP1 arm64)
+# 构建 BambooZIP 主 deb(面向银河麒麟 V10 SP1 arm64;与预装 engrampa 共存)
 #
 # 运行环境: ubuntu:20.04 (focal) 容器, root, 能访问 apt 归档。
 # focal 与麒麟 V10 SP1 同源(同 glibc 2.31 / GCC 9.3 / 包名),
@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_ROOT="${1:-$SCRIPT_DIR/../../..}"
 SRC_ROOT="$(cd "$SRC_ROOT" && pwd)"
 
-VERSION="${ENGRAMPA_PKG_VERSION:-1.28.5-1kylin1}"
+VERSION="${BAMBOOZIP_PKG_VERSION:-1.28.5-1kylin1}"
 ARCH="$(dpkg --print-architecture)"
 GLIBC_BASELINE=2.31            # 麒麟 V10 SP1 / focal
 MESON_PIN=0.63.3               # focal apt 的 meson 0.53 偏旧,钉 pip 版保证语法兼容
@@ -128,10 +128,10 @@ MIN_VERSIONS='libc6:2.31 libglib2.0-0:2.50 libgtk-3-0:3.22 libjson-glib-1.0-0:0.
 
 gen_depends() {
     local elf
-    # 含 caja 扩展模块(启用 caja-actions 后的 libcaja-engrampa.so,
+    # 含 caja 扩展模块(启用 caja-actions 后的 libcaja-bamboozip.so,
     # 其运行时依赖 libcaja-extension1 需进 Depends/闭包)
-    for elf in "$SRC_ROOT"/pkg-root/usr/bin/engrampa \
-               "$SRC_ROOT"/pkg-root/usr/libexec/engrampa/* \
+    for elf in "$SRC_ROOT"/pkg-root/usr/bin/bamboozip \
+               "$SRC_ROOT"/pkg-root/usr/libexec/bamboozip/* \
                "$SRC_ROOT"/pkg-root/usr/lib/*/caja/extensions*/*.so ; do
         [ -f "$elf" ] || continue
         objdump -p "$elf" 2>/dev/null | sed -n 's/^ *NEEDED *\([^ ]*\)$/\1/p'
@@ -184,7 +184,7 @@ assemble_deb() {
     # dpkg 控制字段语法: 多包必须逗号+空格分隔(空格分隔会 parse error,CI 实证)
     recommends="$(cut -d'|' -f1 "$SCRIPT_DIR/external-tools.list" | grep -v '^#' | grep -v '^$' | paste -sd, - | sed 's/,/, /g')"
     [ -n "$depends" ] || die "empty Depends - ELF scan failed"
-    # 理智底线: engrampa 是 GTK 应用,Depends 缺 libgtk-3-0/libglib2.0-0
+    # 理智底线: BambooZIP 是 GTK 应用,Depends 缺 libgtk-3-0/libglib2.0-0
     # 说明 ELF 依赖解析静默退化(CI 实证: usr-merge 路径解析失败后只剩 libc6)
     case "$depends" in
         *libgtk-3-0*) ;;
@@ -205,29 +205,29 @@ assemble_deb() {
     install -m 755 "$SCRIPT_DIR/control/main/postrm"   "$pkg_root/DEBIAN/postrm"
 
     # doc 目录与许可(dpkg 警告清理)
-    install -d "$pkg_root/usr/share/doc/engrampa"
-    install -m 644 "$SRC_ROOT/COPYING" "$pkg_root/usr/share/doc/engrampa/copyright"
+    install -d "$pkg_root/usr/share/doc/bamboozip"
+    install -m 644 "$SRC_ROOT/COPYING" "$pkg_root/usr/share/doc/bamboozip/copyright"
 
     log "Depends: $depends"
     log "Recommends: $recommends"
 
     log "dpkg-deb build"
     dpkg-deb --build --root-owner-group "$pkg_root" \
-        "$DIST_OUT/engrampa_${VERSION}_${ARCH}.deb" || die "dpkg-deb failed"
+        "$DIST_OUT/bamboozip_${VERSION}_${ARCH}.deb" || die "dpkg-deb failed"
 }
 
 # ------------------------------------------------------- 载荷自检 + glibc 门禁
 selfcheck() {
-    local deb="$DIST_OUT/engrampa_${VERSION}_${ARCH}.deb"
+    local deb="$DIST_OUT/bamboozip_${VERSION}_${ARCH}.deb"
     log "payload self-check on $(basename "$deb")"
     local listing
     listing="$(dpkg-deb -c "$deb")"
     for path in \
-        /usr/bin/engrampa \
-        /usr/share/applications/engrampa.desktop \
-        /usr/share/glib-2.0/schemas/org.mate.engrampa.gschema.xml \
-        /usr/share/engrampa/packages.match \
-        /usr/share/man/man1/engrampa.1 \
+        /usr/bin/bamboozip \
+        /usr/share/applications/bamboozip.desktop \
+        /usr/share/glib-2.0/schemas/org.mate.bamboozip.gschema.xml \
+        /usr/share/bamboozip/packages.match \
+        /usr/share/man/man1/bamboozip.1 \
     ; do
         # dpkg-deb -c 的路径带 ./ 前缀,按路径后缀+行尾锚定匹配($path 自带前导 /,
         # 模式不要再加 / —— 曾出现 "//usr/..." 双斜杠永不匹配的事故);
@@ -235,13 +235,13 @@ selfcheck() {
         printf '%s\n' "$listing" | grep -- "$path\$" >/dev/null || die "payload self-check: $path NOT in deb"
     done
     # peony-qt 右键插件(麒麟桌面必备件;若头文件缺失被跳过则会在此报缺失)
-    printf '%s\n' "$listing" | grep "peony-extensions/libpeony-menu-plugin-engrampa.so\$" >/dev/null \
+    printf '%s\n' "$listing" | grep "peony-extensions/libpeony-menu-plugin-bamboozip.so\$" >/dev/null \
         || log "WARNING: peony-qt menu plugin not in payload (skipped at build?)"
     log "payload self-check passed"
 
     log "glibc gate (baseline $GLIBC_BASELINE)"
     local max_sym sym elf bad=0
-    for elf in "$SRC_ROOT"/pkg-root/usr/bin/engrampa "$SRC_ROOT"/pkg-root/usr/libexec/engrampa/*; do
+    for elf in "$SRC_ROOT"/pkg-root/usr/bin/bamboozip "$SRC_ROOT"/pkg-root/usr/libexec/bamboozip/*; do
         [ -f "$elf" ] || continue
         max_sym="$(objdump -T "$elf" 2>/dev/null | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -uV | tail -1 || true)"
         if [ -n "$max_sym" ]; then
@@ -266,7 +266,7 @@ main() {
     run_build
     assemble_deb
     selfcheck
-    log "DONE: $DIST_OUT/engrampa_${VERSION}_${ARCH}.deb"
+    log "DONE: $DIST_OUT/bamboozip_${VERSION}_${ARCH}.deb"
 }
 
 main "$@"
