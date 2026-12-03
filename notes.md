@@ -1,0 +1,157 @@
+# BambooZIP 开发笔记（notes.md）
+
+> 本文件记录 BambooZIP（engrampa 衍生，面向银河麒麟 V10 SP1 arm64）的全部变更、
+> 注意事项、关键技术与踩坑指北。配合 `packaging/kylin/v10sp1/README.md`（交付/安装/CI）阅读。
+
+---
+
+## 一、变更记录（按时间序）
+
+### 1. 基础适配（2026-10，~22 轮 CI 迭代至全绿）
+- 以 engrampa 1.28.5 为基线，面向银河麒麟 V10 SP1（aarch64）做 deb 打包：
+  - 双 deb 件套：`bamboozip_<ver>_arm64.deb`（主包）+ `bamboozip-offline_<ver>_arm64.deb`（离线套件：主包+依赖闭包+只装缺失的安装脚本）；
+  - focal（ubuntu:20.04）同源基线构建，glibc 2.31 封顶，CI 有 `objdump -T` 符号门禁独立断言；
+  - 依赖闭包 BFS 展开 + Essential/系统核心黑名单剔除（glibc/systemd/dbus/PAM/udev/login/passwd/GCC 运行时家族）；
+  - CI 三道门禁：build（focal arm64）→ verify（干净 focal 容器）→ verify-kylin（distrotwin 真实麒麟包环境容器 `v10sp1-base-arm64-20260903`），含 ldd 零 not found、`bamboozip --version`、外部工具、零升级断言。
+
+### 2. 功能增强一期（2026-10-25）
+- **BandiZip 式命名模板**：`src/naming-template.c`（先 strftime 后 `${NAME}`，顺序保护文件名中的 `%`）；
+  `${NAME}` = 单文件去扩展名基名 / 多选取父目录名；对话框默认名随模板展开；
+  模板自带已知扩展名时格式下拉预选且确认时不重复追加。
+- **WinRAR 式预设密码**：对话框预填 + "压缩为加密压缩文件"一步到位项共用。
+- **一步到位压缩 CLI**：`bamboozip --instant-add [--encrypt] <文件...>`，
+  经 window object-data 标志传入 `dlg_batch_add_files` 入口拦截；无预设密码或目标已存在时回退对话框。
+- **caja 右键扩展**：菜单实时预览模板展开名（扩展内联了一份模板展开实现，独立编译不便链接主程序）。
+- **可视化命名设置**：批量压缩对话框名称框旁 ⚙ 按钮 → 模板+密码+实时预览对话框。
+
+### 3. 功能增强二期（2026-10-27/28）
+- **peony-qt(UKUI) 右键插件**：麒麟 V10 SP1 的 peony 3.2.2 是 Qt 系（`MenuPluginInterface`），
+  Qt5 插件装 `/usr/lib/<arch>/peony-extensions/`；纯接口实现不链接 libpeony，
+  头文件由构建脚本从麒麟 10.1 归档的 `libpeony-dev` deb 解包到容器 `/usr/include`。
+- 与 caja 侧同款两个一步到位菜单项；gsettings 读取经 QProcess 调 CLI（原因见踩坑 #9）。
+
+### 4. 官方仓库合并 + 改名 BambooZIP（2026-12-03）
+- 合并 `mate-desktop/engrampa` master（领先 8 提交：窗口双销毁修复 + 7 个 Weblate 翻译），零冲突。
+- **改名 engrampa → BambooZIP**（包名 `bamboozip`），动机：与麒麟预装的 engrampa 包**命名冲突导致无法安装**。
+  改名后 dpkg 层面共存，互不覆盖，无需 dpkg-repack 回滚：
+  - 二进制/路径：`/usr/bin/bamboozip`、`share/bamboozip/`、`libexec/bamboozip/`、man `bamboozip.1`；
+  - 桌面集成：`bamboozip.desktop`（Name=BambooZIP Archive Manager, Icon=bamboozip）、
+    `org.mate.BambooZIP.service`、appdata；MimeType 声明与 engrampa 相同，
+    默认打开方式由用户在系统"默认应用"手动切换（用户选择，postinst 不自动接管）；
+  - GSettings：`org.mate.engrampa.*` → `org.mate.bamboozip.*`（id+path 全改；**`ENGRAMPA_*` C 宏名保留**，只改值）；
+  - caja 扩展：模块 `libcaja-bamboozip.so`、菜单 id `CajaFr::` → `BambooZip::`、CLI 调用名改 `bamboozip`；
+  - peony 插件：`libpeony-menu-plugin-bamboozip.so`、类名 `PeonyBamboozipPlugin`、QProcess 调用/schema/图标名同步；
+  - 图标：用户设计稿（国家保护动物系列）9 个 hicolor 尺寸（16/22/24/32 由 512 Lanczos 缩放，64-512 用原文件）；
+  - 旧配置迁移：首次启动把旧 engrampa schema 的命名模板/预设密码拷贝到新 schema
+    （仅新值仍为默认时；`preferences.c:bamboozip_migrate_legacy_settings`，`initialize_data` 调用）；
+  - 改动范围刻意不动：`ENGRAMPA_*` 宏名、`fr-*.c` 源文件名、help/ yelp 文档、autotools 遗留
+    （Makefile.am/configure.ac/.travis.yml——meson/CI 构建路径不使用）。
+
+---
+
+## 二、注意事项（当前状态与约束）
+
+1. **目标环境**：银河麒麟 V10 SP1 desktop aarch64（glibc 2.31 / GCC 9.3 / Ubuntu 20.04 同源包）。
+   构建容器 `ubuntu:20.04`，CI 在 `ubuntu-24.04-arm` 原生 runner（公开仓库免费）。
+2. **共存语义**：BambooZIP 与预装 engrampa 可同机安装；压缩包默认打开方式手动切换
+   （系统设置或 `xdg-mime default bamboozip.desktop application/zip`）。不要做 postinst 自动接管。
+3. **运行时依赖**：主程序 Depends 仅声明 ELF 依赖（由 objdump/ldconfig/dpkg -S 自动生成，
+   版本下限只写 libc6/glib/gtk/json-glib 四项）；外部格式后端走 Recommends（在线按需）或离线闭包
+   （external-tools.list 单点配置，required=p7zip-full/zip/unzip/unar/cpio）。
+4. **Qt5 说明**：peony 插件的 Qt5 运行库由宿主 peony 进程环境提供（UKUI 桌面必有），
+   不进 deb Depends；无 peony 的机器上插件文件闲置无害。
+5. **密码明文警示**：预设密码存 dconf（明文）。合规场景建议改 libsecret。
+6. **上游同步**：`git fetch upstream`（mate-desktop/engrampa，SSH 远端已配）后合并；
+   我们只在 `src/`(功能)/`caja/`/`peony/`/`data/`(品牌化)/`po/zh_CN` 有分叉，翻译类提交基本零冲突。
+7. **验证容器边界**：distrotwin 镜像 = 麒麟公开归档的包环境，非完整安装介质
+   （无内核态/KYSEC LSM 行为）；包级兼容结论可信，整机行为需真机抽验。
+8. **网络**：github.com:443 间歇断连（重试+SSH 优先）；麒麟归档 archive.kylinos.cn 对 Azure runner
+   间歇抖动（所有索引/deb 下载都带 --retry，deb 下载用失败清单多轮重试）。
+
+---
+
+## 三、关键技术（怎么做对的）
+
+1. **focal 同源基线**：glibc 符号在链接期固化，构建容器 libc=2.31 ⇒ 产物需求必然 ≤2.31（硬天花板），
+   CI `objdump -T` 门禁独立兜底；Depends 版本下限只写有真实意义的四项（避免 focal 后缀 vs kylin
+   后缀 dpkg 比较互卡）。
+2. **依赖闭包 BFS（黑名单感知）**：不能用 `apt-cache depends --recurse` 一把梭——它不认识黑名单，
+   会把 systemd 整棵子树（ntpsec→python3-ntp…）拖进包里；逐节点 BFS，黑名单/虚拟包节点不入闭包不展开。
+3. **dpkg -i 离线安装两阶段**：`dpkg -i` 按档案字母序处理，解包期 Pre-Depends 时序
+   （gawk 先于 libmpfr6）两遍 dpkg -i 解决；**配置期顺序**（dconf-gsettings-backend 先于
+   dconf-service）必须 `dpkg --configure -a` 拓扑配置；成败判定用"清单内包全部
+   `install ok installed`"，不看 dpkg 退出码。
+4. **ELF→包名解析**：objdump -p NEEDED → `ldconfig -p` 得路径 → `dpkg -S` 查属主；
+   **usr-merge 双路径都要试**（多数包 dpkg 库记 /usr/lib，glibc 记老 /lib 路径）；
+   再过滤 -dev/-doc/-dbg 防止 dev 包抢先命中。
+5. **跨发行版钉版本雷区**：GCC 运行时家族（libgcc-s1/libstdc++6/libobjc4）与 gcc-10-base
+   互相"严格等于"钉版本——麒麟 gcc-10-base=10.3.0-1kylin1~20.04，focal 任何一份都钉不上。
+   这些包视为系统基件进黑名单；非普装的 libobjc4/libgc1c2 从麒麟归档解析闭包随包带（debs-kylin/）。
+6. **peony-qt 插件构建**：moc 不走编译器默认系统路径 → custom_target 手动跑 moc
+   （Qt include 从 Qt5Core pkg-config includedir 推导、moc 从 host_bins 定位、补 -I/usr/include）；
+   meson 0.63 的 qt5.preprocess 参数名是 moc_headers 且无 extra_args。
+7. **麒麟归档结构**：updates 套件（10.1-2403/2203-updates）索引是**增量索引**（只含有更新的包）；
+   系统/安全栈（libpam/libapparmor/libkysec/policycoreutils）在 **universe** 组件；
+   夹具/闭包解析必须 base+universe 合并，且**夹具版本要镜像容器现状**（容器 dbus 栈停在
+   10.1 基础版 2kylin2.1，取 2403 最新反而钉不上）。
+8. **图标生成**：用户 512 设计稿 → Pillow Lanczos 缩 16/22/24/32/48，64-512 用原文件；
+   hicolor 9 目录齐装。
+9. **CI 监控**：匿名 GitHub API 从共享 NAT 出口 60 次/时限常年打满 → 用
+   `git credential fill` 取推送凭证做 Bearer 认证（5000/时限）；job 结束才有日志，
+   失败日志尾部回显到控制台是排障关键。
+
+---
+
+## 四、踩坑指北（每条都是 CI 实证）
+
+### 构建期
+1. **meson 参数序**：focal python3.8 的 argparse 对 `meson setup BD --opts SD`（选项后跟
+   sourcedir 位置参数）报 unrecognized arguments——规范写法 `cd 源码目录 && meson setup <builddir> --opts`。
+2. **dpkg 控制字段**：多包必须逗号分隔；空格分隔报 syntax error。
+3. **git add 覆盖面**：改名时根目录的 `meson.build` 曾漏 add（只加了子目录），
+   子目录用新变量、父文件定义旧名 → `Unknown variable`（改名类大变更要 `git status` 全量核对）。
+4. **载荷自检模式**：`$path` 自带前导 `/`，模式写成 `"/$path$"` 拼出 `//usr/...` 永不匹配；
+   `dpkg-deb -c` 路径带 `./` 前缀，按后缀+行尾锚定。
+5. **SIGPIPE 红线**：`grep -q` 于管道、awk `exit`、`head -1` 都可能提前退出杀掉生产端
+   （30MB 索引解压流实证 141 退出）——全量读取（`sed -n 1p`、awk 标志复位）。
+6. **子壳状态语义**：ok=1 当成功 → set -e 在子壳语句处直接杀脚本，下一行 `|| die` 救不了
+   独立语句——表现为无报错静默死亡；子壳退出码必须 0=成功。
+7. **$( ) 里函数的诊断**：stdout 全被吞进变量，诊断必须 `>&2`。
+8. **`git add` 路径面**：CI 路径过滤与 add 范围要覆盖新增目录（peony/** 曾漏配不触发）。
+9. **系统锁**：dpkg 全程持锁，postinst 嵌套 dpkg -i 用 `systemd-run --on-active=10` 延迟。
+
+### 运行/安装期
+10. **Pre-Depends 字母序**：批内 gawk 排在 libmpfr6 前，dpkg 解包拒装——两遍 dpkg -i。
+11. **配置期拓扑**：dpkg -i 不按依赖序 configure——`dpkg --configure -a` 收尾 + 逐包验 ii 状态。
+12. **docker path-exclude**：ubuntu 镜像裁掉 /usr/share/man → gawk postinst 的
+    update-alternatives --slave man 页失败；验证容器先 `sed -i '/^path-exclude/d' /etc/dpkg/dpkg.cfg*`。
+13. **极简容器缺口**：distrotwin kylin base 没装 bash（lrzip 依赖）；ubuntu/focal 容器没装
+    python3（零升级比对用 join/comm/awk 纯 bash）与 dbus-session-bus 提供者——用 verify-baseline
+    夹具（只装缺失，绝不覆盖容器已有版本）。
+14. **零升级断言**：装前装后 dpkg 快照比对（changed/removed 必须为空）——ldd 门禁抓不住
+    "系统组件被升级"这类事故，双保险必须独立成断言。
+
+### 跨发行版
+15. **GCC 运行时严格钉死**：见关键技术 #5；教训是"任何带 (= 完全相同版本串) 依赖的包
+    都不可跨源携带"。
+16. **usr-merge 双路径**：见关键技术 #4；ldconfig 路径和 dpkg 库路径可能不同，两条都试。
+
+### 工具/流程
+17. **Windows 宿主 grep 假象**：MSYS2 会把前导 `/` 的模式参数转成 Windows 路径
+    （`grep "/usr/bin/foo$"` 在 Git Bash 不命中）——本机测试加 `MSYS_NO_PATHCONV=1` 复跑，
+    目标为 Linux 的脚本不要为迁就 MSYS 改写。
+18. **Meson/Qt 版本组合**：qt5.preprocess 的 API 在 meson 0.63 与新版差异大
+    （moc → moc_headers → extra_args 缺失）——钉 meson 0.63.3 后用手动 custom_target 最稳。
+19. **GitHub 通道**：push 多次重试（当天最多 11 连败）；断连时 api.github.com 往往独活，
+    Git Data API（trees+commits+refs 三调用）可单提交推多文件；恢复后 `git rebase origin/master`
+    自动跳过等价重复提交完成对齐。
+
+---
+
+## 五、待办 / 已知边界
+
+- 命名模板/预设密码默认存 dconf 明文（见注意事项 #5）。
+- help/ yelp 文档仍是 engrampa 原名（未品牌化，非必需）。
+- autotools 遗留文件（Makefile.am/configure.ac）未随改名同步——meson/CI 路径不用它们。
+- verify-kylin 容器缺桌面（peony 不在），右键菜单行为以真机抽验为准。
+- 上游 builds.yml/release.yml 已 disable_manually（防止重复构建/发版冲突，可随时重新启用）。
