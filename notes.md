@@ -47,6 +47,27 @@
   - 改动范围刻意不动：`ENGRAMPA_*` 宏名、`fr-*.c` 源文件名、help/ yelp 文档、autotools 遗留
     （Makefile.am/configure.ac/.travis.yml——meson/CI 构建路径不使用）。
 
+### 5. 发布 Release v1.28.5-bamboozip1（2026-12-03/04）
+- tag 推 `v1.28.5-bamboozip1` 触发全流程 + release job 原生发布（双 deb + SHA256SUMS 公开直链）。
+- 首发 run 失败根因：release job 无 checkout 步骤，`gh release create` 报
+  `fatal: not a git repository`——修复为 step 显式 `GH_REPO: ${{ github.repository }}`；
+  同时补齐 verify-kylin 的 `BAMBOOZIP_SKIP_XVFB` 改名漏网。
+- 修复推 master 后**删 tag 重打**到含修复的 HEAD（GitHub 重跑永远用 tag 指向 commit 的旧
+  workflow 文件，旧 tag 上重跑必再挂）→ run 47127223577 四 job 全绿，Release 上线：
+  https://github.com/himaps/engrampa/releases/tag/v1.28.5-bamboozip1
+
+### 6. 离线包开机安全实证（2026-12-04，针对"装离线包会不会崩系统"的审查）
+- 解析官方 `bamboozip-offline` deb：175 闭包 + 2 麒麟 + 1 主包；按启动路径敏感模式
+  （systemd/udev/dbus/PAM/glibc/GCC 运行时/initramfs/kernel/grub/plymouth/NetworkManager）
+  逐一匹配——**零命中**，闭包全为用户态（GUI 库/格式工具/字体/dconf/tzdata）。
+- 四层防线：① 构建期黑名单剔除敏感件；② 安装只装缺失、无升级分支（麒麟预装件全跳过）；
+  ③ 无 `--force-overwrite`，文件冲突/依赖不满足即报错中止；④ 失败方向安全——最坏情况
+  是部分用户态库"未配置"（`dpkg --audit` 可见、`dpkg --configure -a` 可恢复），
+  不在任何启动路径上。
+- 结论：不会导致系统崩溃/进不了系统。残余风险只有两条且不指向崩溃：
+  真机 KYSEC 严格模式可能拦未签名二进制（程序拒绝执行，按麒麟文档处理）；
+  厂商 respin 包版本差异致个别闭包依赖不满足（脚本安全中止）。
+
 ---
 
 ## 二、注意事项（当前状态与约束）
@@ -67,6 +88,13 @@
    （无内核态/KYSEC LSM 行为）；包级兼容结论可信，整机行为需真机抽验。
 8. **网络**：github.com:443 间歇断连（重试+SSH 优先）；麒麟归档 archive.kylinos.cn 对 Azure runner
    间歇抖动（所有索引/deb 下载都带 --retry，deb 下载用失败清单多轮重试）。
+9. **主包/离线包体积差是设计使然**（1.1 MB vs 53 MB）：主包只含应用本体，依赖走 apt
+   在线拉齐；离线包 = 主包 + 176 个闭包 deb（53 MB ≈ 其总和，内层已是 xz 无法再省），
+   供无软件源的国产化离线机。不要合并成单一大包，也不要让在线机白下 52 MB。
+10. **发布链路**：推 `v*` tag → 全流程在 tag 代码上重跑 → 全绿后 release job 原生发布
+    （GH_REPO 显式指定）。tag 重跑永远用 tag 指向 commit 的旧 workflow 文件——改 workflow 后
+    必须删 tag 重打（见踩坑 #20/#21）。Release 资产为公开直链（永久、免登录），
+    Actions artifacts 需登录且 14 天过期（仅供 CI 内部交接）。
 
 ---
 
@@ -145,6 +173,12 @@
 19. **GitHub 通道**：push 多次重试（当天最多 11 连败）；断连时 api.github.com 往往独活，
     Git Data API（trees+commits+refs 三调用）可单提交推多文件；恢复后 `git rebase origin/master`
     自动跳过等价重复提交完成对齐。
+20. **release job 无 git 上下文**：job 没有 checkout 步骤时，`gh release create` 报
+    `fatal: not a git repository`——step 显式 `GH_REPO: ${{ github.repository }}`（gh 支持
+    该环境变量替代 git 推断）。
+21. **tag 重跑用旧 workflow**：GitHub 对 tag run 的重跑/失败 job 重跑永远用 **tag 指向
+    commit 的旧 workflow 文件**——修 master 的 workflow 后必须删 tag 重打到含修复的 HEAD
+    （tag 无 release 时删除安全；已有 release 时用 `gh release delete` 后重发）。
 
 ---
 
