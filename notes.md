@@ -68,6 +68,20 @@
   真机 KYSEC 严格模式可能拦未签名二进制（程序拒绝执行，按麒麟文档处理）；
   厂商 respin 包版本差异致个别闭包依赖不满足（脚本安全中止）。
 
+### 7. 真机 Conflicts 事故与修复（2026-12-11，版本 1.28.5-2kylin1）
+- 真机装离线包失败：闭包内的 focal `adwaita-icon-theme-full` 控制字段
+  `Conflicts: adwaita-icon-theme(<<focal版)`，要求反配置麒麟预装的
+  `adwaita-icon-theme 3.36.0-1kylin1` → dpkg 拒绝，主批中止，应用本体未装到。
+  CI 双容器（focal 干净 + distrotwin 无桌面）都没有麒麟图标主题包，测不出这一类。
+- 双修复：
+  1. 构建期黑名单剔除 `adwaita-icon-theme-full`（装饰性 Recommends 图标全集，
+     麒麟自带 adwaita 主题足够）；
+  2. 安装脚本通用**冲突预检**：任一闭包 deb 的 Conflicts/Replaces 目标若
+     "已装在本机且不在本批内" → 跳过该包并醒目告警（绝不 force，
+     若影响运行库由 ldd 门禁大声报错）；
+- 版本 bump `1.28.5-1kylin1` → `1.28.5-2kylin1`；顺带补齐 make-offline 残留的
+  `ENGRAMPA_PKG_VERSION` 环境变量（改名漏网）。
+
 ---
 
 ## 二、注意事项（当前状态与约束）
@@ -163,20 +177,25 @@
 15. **GCC 运行时严格钉死**：见关键技术 #5；教训是"任何带 (= 完全相同版本串) 依赖的包
     都不可跨源携带"。
 16. **usr-merge 双路径**：见关键技术 #4；ldconfig 路径和 dpkg 库路径可能不同，两条都试。
+17. **focal 包 Conflicts 撞麒麟预装件（容器盲点）**：干净/无桌面容器永远测不出
+    "闭包包 X 的 Conflicts 命中麒麟系统预装包 Y"——Y 只在真机上有。双防线：
+    构建期把已知装饰性冲突件（adwaita-icon-theme-full）进黑名单；安装期对每个待装
+    deb 解析 Conflicts/Replaces，目标已装且不在批内 → 跳过+告警（失败方向安全）。
+    新发版务必带版本后缀递增（-NkylinN），旧 tag 资产留作历史。
 
 ### 工具/流程
-17. **Windows 宿主 grep 假象**：MSYS2 会把前导 `/` 的模式参数转成 Windows 路径
+18. **Windows 宿主 grep 假象**：MSYS2 会把前导 `/` 的模式参数转成 Windows 路径
     （`grep "/usr/bin/foo$"` 在 Git Bash 不命中）——本机测试加 `MSYS_NO_PATHCONV=1` 复跑，
     目标为 Linux 的脚本不要为迁就 MSYS 改写。
-18. **Meson/Qt 版本组合**：qt5.preprocess 的 API 在 meson 0.63 与新版差异大
+19. **Meson/Qt 版本组合**：qt5.preprocess 的 API 在 meson 0.63 与新版差异大
     （moc → moc_headers → extra_args 缺失）——钉 meson 0.63.3 后用手动 custom_target 最稳。
-19. **GitHub 通道**：push 多次重试（当天最多 11 连败）；断连时 api.github.com 往往独活，
+20. **GitHub 通道**：push 多次重试（当天最多 11 连败）；断连时 api.github.com 往往独活，
     Git Data API（trees+commits+refs 三调用）可单提交推多文件；恢复后 `git rebase origin/master`
     自动跳过等价重复提交完成对齐。
-20. **release job 无 git 上下文**：job 没有 checkout 步骤时，`gh release create` 报
+21. **release job 无 git 上下文**：job 没有 checkout 步骤时，`gh release create` 报
     `fatal: not a git repository`——step 显式 `GH_REPO: ${{ github.repository }}`（gh 支持
     该环境变量替代 git 推断）。
-21. **tag 重跑用旧 workflow**：GitHub 对 tag run 的重跑/失败 job 重跑永远用 **tag 指向
+22. **tag 重跑用旧 workflow**：GitHub 对 tag run 的重跑/失败 job 重跑永远用 **tag 指向
     commit 的旧 workflow 文件**——修 master 的 workflow 后必须删 tag 重打到含修复的 HEAD
     （tag 无 release 时删除安全；已有 release 时用 `gh release delete` 后重发）。
 
