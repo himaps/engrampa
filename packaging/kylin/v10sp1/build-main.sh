@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_ROOT="${1:-$SCRIPT_DIR/../../..}"
 SRC_ROOT="$(cd "$SRC_ROOT" && pwd)"
 
-VERSION="${BAMBOOZIP_PKG_VERSION:-1.28.5-1kylin1}"
+VERSION="${BAMBOOZIP_PKG_VERSION:-1.28.5-2kylin1}"
 ARCH="$(dpkg --print-architecture)"
 GLIBC_BASELINE=2.31            # 麒麟 V10 SP1 / focal
 MESON_PIN=0.63.3               # focal apt 的 meson 0.53 偏旧,钉 pip 版保证语法兼容

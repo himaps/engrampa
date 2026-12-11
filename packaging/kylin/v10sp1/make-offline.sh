@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_ROOT="${1:-$SCRIPT_DIR/../../..}"
 SRC_ROOT="$(cd "$SRC_ROOT" && pwd)"
 
-VERSION="${ENGRAMPA_PKG_VERSION:-1.28.5-1kylin1}"
+VERSION="${BAMBOOZIP_PKG_VERSION:-1.28.5-2kylin1}"
 ARCH="$(dpkg --print-architecture)"
 MAIN_DEB="$SRC_ROOT/dist/bamboozip_${VERSION}_${ARCH}.deb"
 DIST_OUT="$SRC_ROOT/dist"
@@ -36,7 +36,12 @@ die() { echo "[make-offline] ERROR: $*" >&2; exit 1; }
 # focal 的任何一份都钉不上,跨源携带必然 configure 失败(CI 实证)。
 # 这些包属系统基件,真机必装;其中 libobjc4 是唯一非普装的,单独走
 # 麒麟归档拉取(见 download_kylin_specific)。
-BLACKLIST_RE='^(libc6|libc-bin|locales|libnss-[a-z]+|libselinux1?)$|^(systemd|systemd-.*)$|^libsystemd.*$|^(udev|libudev.*)$|^(dbus|dbus-.*)$|^libdbus.*$|^libpam.*$|^login$|^passwd$|^shadow$|^(gcc-10-base|libgcc-s1|libstdc\+\+6|libobjc4|libatomic1|libgomp1|libitm1|liblsan0|libtsan0|libubsan1|libquadmath0)$'
+# 追加(真机事故实证):adwaita-icon-theme-full —— focal 版 Conflicts:
+# adwaita-icon-theme(<<focal版), 麒麟预装 adwaita-icon-theme 3.36.0-1kylin1,
+# 装 focal 的 -full 会要求反配置麒麟系统包, dpkg 拒绝 → 主批中止。
+# 它仅是 Recommends 的装饰性图标主题全集, 剔除无功能影响; 纯 adwaita-icon-theme
+# (无 -full 后缀) 不冲突, 照常在闭包里。
+BLACKLIST_RE='^(libc6|libc-bin|locales|libnss-[a-z]+|libselinux1?)$|^(systemd|systemd-.*)$|^libsystemd.*$|^(udev|libudev.*)$|^(dbus|dbus-.*)$|^libdbus.*$|^libpam.*$|^login$|^passwd$|^shadow$|^(gcc-10-base|libgcc-s1|libstdc\+\+6|libobjc4|libatomic1|libgomp1|libitm1|liblsan0|libtsan0|libubsan1|libquadmath0)$|^adwaita-icon-theme-full$'
 
 is_blacklisted() {
     local p="$1"

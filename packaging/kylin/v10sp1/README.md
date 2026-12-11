@@ -10,8 +10,8 @@
 
 | 文件 | 内容 |
 |---|---|
-| `bamboozip_1.28.5-1kylin1_arm64.deb` | 主包。Depends 仅声明真实 ELF 依赖；Recommends 声明外部格式工具（p7zip-full、zip、unzip、unar、cpio…），在线机 `apt install` 时按需带入 |
-| `bamboozip-offline_1.28.5-1kylin1_arm64.deb` | 离线套件 = 主包 + 依赖闭包 `debs/` + 只装缺失的安装脚本 + `manifest.txt`（sha256 清单） |
+| `bamboozip_1.28.5-2kylin1_arm64.deb` | 主包。Depends 仅声明真实 ELF 依赖；Recommends 声明外部格式工具（p7zip-full、zip、unzip、unar、cpio…），在线机 `apt install` 时按需带入 |
+| `bamboozip-offline_1.28.5-2kylin1_arm64.deb` | 离线套件 = 主包 + 依赖闭包 `debs/` + 只装缺失的安装脚本 + `manifest.txt`（sha256 清单） |
 
 基线：`ubuntu:20.04`（focal）容器构建 —— 与麒麟 V10 SP1 同源（glibc 2.31 / GCC 9.3 / 包名一致），
 产物在目标机无任何系统组件升级需求。构建后自动做 glibc 符号门禁（≤ 2.31）与载荷自检。
@@ -59,14 +59,14 @@ glibc 符号版本在**链接期**由构建机 libc 固化进二进制，运行�
 ### 在线机
 
 ```bash
-sudo apt install ./bamboozip_1.28.5-1kylin1_arm64.deb
+sudo apt install ./bamboozip_1.28.5-2kylin1_arm64.deb
 # Recommends 里的 p7zip-full/zip/unzip/unar/cpio 由 apt 自动拉齐
 ```
 
 ### 离线机
 
 ```bash
-sudo dpkg -i bamboozip-offline_1.28.5-1kylin1_arm64.deb
+sudo dpkg -i bamboozip-offline_1.28.5-2kylin1_arm64.deb
 # postinst 经 systemd-run 延迟 10 秒自动执行安装脚本(锁释放后);
 # 无 systemd 环境按提示手动执行:
 sudo /usr/lib/bamboozip-offline/install-offline.sh

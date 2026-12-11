@@ -69,12 +69,51 @@ is_objc_family() {
 
 TO_INSTALL=()
 TO_INSTALL_OBJC=()
+
+# ---- 冲突预检(真机实证): focal 包的 Conflicts/Replaces 可能指向
+# "麒麟已预装、且不在本批内"的包(实证: focal adwaita-icon-theme-full
+# Conflicts 麒麟 adwaita-icon-theme, 装它要求反配置系统包, dpkg 拒绝)。
+# 红线是绝不覆盖/反配置系统包: 命中时跳过该包并醒目告警(降级为功能缺口,
+# 若影响运行库, 后续 ldd 门禁会大声报错)。冲突双方都在批内(都缺失)时,
+# dpkg 批内反配置是安全的, 保留。
+BUNDLE_PKG=" "
+for deb in "$DEBS_DIR"/*.deb "$DIR"/debs-kylin/*.deb; do
+    [ -e "$deb" ] || continue
+    BUNDLE_PKG="$BUNDLE_PKG$(dpkg-deb -f "$deb" Package) "
+done
+
+CONFLICT_HIT=""
+conflicts_with_system() {   # $1=deb; 命中则返回 0 并置 CONFLICT_HIT
+    local line target st
+    for line in \
+        "$(dpkg-deb -f "$1" Conflicts 2>/dev/null || true)" \
+        "$(dpkg-deb -f "$1" Replaces  2>/dev/null || true)"; do
+        [ -n "$line" ] || continue
+        for target in $(printf '%s' "$line" | tr ',()' '  '); do
+            [ -n "$target" ] || continue
+            case "$BUNDLE_PKG" in *" $target "*) continue ;; esac
+            st="$(dpkg-query -W -f='${Status}' "$target" 2>/dev/null || true)"
+            if [ "$st" = "install ok installed" ]; then
+                CONFLICT_HIT="$target"
+                return 0
+            fi
+        done
+    done
+    return 1
+}
+
 for deb in "$DEBS_DIR"/*.deb; do
     [ -e "$deb" ] || continue
     pkg="$(dpkg-deb -f "$deb" Package)"
     state="$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)"
     if [ "$state" = "install ok installed" ]; then
         log "skip (already installed): $pkg"
+    elif conflicts_with_system "$deb"; then
+        echo "[bamboozip-offline] WARNING: skipping $pkg - its Conflicts/Replaces" >&2
+        echo "[bamboozip-offline] hits pre-installed system package '$CONFLICT_HIT'." >&2
+        echo "[bamboozip-offline] Not touching system packages (zero-upgrade red line);" >&2
+        echo "[bamboozip-offline] missing functionality may remain - check ldd gate below." >&2
+        log "skip (conflicts with installed system pkg $CONFLICT_HIT): $pkg"
     elif is_objc_family "$pkg"; then
         TO_INSTALL_OBJC+=("$deb")
         log "to install (missing):      $pkg [target-specific]"
