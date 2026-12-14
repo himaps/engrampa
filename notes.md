@@ -82,6 +82,40 @@
 - 版本 bump `1.28.5-1kylin1` → `1.28.5-2kylin1`；顺带补齐 make-offline 残留的
   `ENGRAMPA_PKG_VERSION` 环境变量（改名漏网）。
 
+### 8. 真机"装不上/装完崩/无右键"三连事故与 3kylin1 全修（2026-12-14）
+物理机装 `1.28.5-2kylin1` 暴露三类 CI 盲区（外部分析文档 `design/` 提出，
+逐条对照已发布 deb 与源码核实后实施，dbb76b8）：
+
+1. **dpkg 拒装（679 路径相交）**：help 目录（96 语言 `share/help/<lang>/engrampa/`，
+   来自 `gnome.yelp('engrampa')` 目标名）+ 7 个图标（6 动作图标 + `scalable/apps/engrampa.svg`）
+   仍按 engrampa 命名安装，与预装 `engrampa-common` 同路径 → "trying to overwrite"。
+   修复：yelp 目标名改 `bamboozip`、图标加 `bamboozip-` 前缀（含 14 处 .ui 引用）、
+   help URI / about logo / DocPath 同步；**不加** Conflicts/Replaces、**不用** --force。
+2. **装完启动即崩**：迁移函数读 `org.mate.engrampa.dialogs.batch-add` 的
+   `naming-template` 键——预装 engrampa 1.24.0 的该 schema 只有 3 个键，
+   `g_settings_get_string` 对不存在的键走 GLib `g_error`（abort 不可捕获）。
+   且旧 schema 在真实世界从未有过这两个键，迁移永远空转 → **直接删除**
+   （fr-init/preferences 三处）。
+3. **UKUI 右键无菜单（P0 功能缺失）**：peony 插件在每次发布里静默漏装——
+   `prepare_peony_headers` 依赖麒麟归档（间歇抖动），三条静默 `return 0` 跳过 +
+   载荷自检只打 WARNING。修复：3 个 peony-qt 头文件 vendor 进仓库
+   （`peony/include/`，LGPL-3，来源+sha256 见其 README），meson 缺件即 `error()`，
+   构建脚本联网兜底失败即 die，载荷自检缺插件即 die；verify-kylin 加插件安装断言。
+
+防回归门禁（此前"CI 全绿但包不可用"的机制性修复）：
+- **载荷冲突门禁**：`packaging/kylin/v10sp1/check-collisions.sh` 对
+  engrampa 1.24.0 + engrampa-common 1.24.0 基线清单求交（refs/ 入库，
+  `././` 双前缀归一化修正——只剥一层会假绿），build job 出包即跑；
+- **verify-coexist job**（新增）：focal 容器预装 `engrampa=1.24.0-2` 后
+  零 force 装 bamboozip：engrampa 文件零丢失、路径零相交、双双 xvfb 存活
+  （8s 存活 = timeout 124 + 日志无 GLib-GIO-ERROR）、schema 各自独立、
+  反向卸载后 engrampa 完好；
+- **死 D-Bus service 删除**（`bamboozip-server` 不存在）。
+
+版本 bump `1.28.5-2kylin1` → `1.28.5-3kylin1`，tag `v1.28.5-bamboozip3`。
+注意：2kylin1 及以前的包**不能**用于已装 engrampa 的机器（会拒装/装后崩），
+旧 release 已标注 superseded。
+
 ---
 
 ## 二、注意事项（当前状态与约束）
@@ -198,6 +232,12 @@
 22. **tag 重跑用旧 workflow**：GitHub 对 tag run 的重跑/失败 job 重跑永远用 **tag 指向
     commit 的旧 workflow 文件**——修 master 的 workflow 后必须删 tag 重打到含修复的 HEAD
     （tag 无 release 时删除安全；已有 release 时用 `gh release delete` 后重发）。
+23. **CI 容器对"目标机特有状态"全盲（2026-12 三连事故元凶）**：干净/无桌面容器里
+    ① 预装 engrampa 的 dpkg 文件归属冲突（679 路径）测不出——需要**文本基线求交门禁**；
+    ② "装着共存对手"的 gsettings 缺键崩溃（g_error abort）测不出——需要
+    **coexist job 真装对手包后启动**；③ 条件构建静默跳过插件照样全绿——需要
+    **载荷自检 die + 安装后断言**。铁律：任何"目标机一定装着 X / 一定缺失 Y"的假设，
+    CI 必须有一个 job 把该状态真的造出来验一遍，且"缺失=die"而非"缺失=WARNING"。
 
 ---
 

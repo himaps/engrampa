@@ -3,15 +3,18 @@
 面向银河麒麟桌面操作系统 V10 SP1（aarch64）的 BambooZIP 1.28.5（engrampa 衍生）构建与离线交付。
 遵循项目沉淀的麒麟适配指南（focal 同源基线、离线闭包、只装缺失零升级）。
 
-**与预装 engrampa 共存**：包名不同（`bamboozip`），dpkg 层面互不覆盖——安装无需备份回滚；
+**与预装 engrampa 共存**（自 `1.28.5-3kylin1` 起）：包名不同（`bamboozip`）且载荷
+与其文件**零相交**（构建期 check-collisions 门禁强制，CI verify-coexist 真装验证）——
+安装无需备份回滚，双向卸载互不破坏。**注意：2kylin1 及更早版本不能用于已装
+engrampa 的机器**（679 路径相交 dpkg 拒装 / 装后启动崩 / 无 peony 插件）。
 压缩包文件的默认打开方式由你在系统"默认应用"里手动选择。
 
 ## 产物
 
 | 文件 | 内容 |
 |---|---|
-| `bamboozip_1.28.5-2kylin1_arm64.deb` | 主包。Depends 仅声明真实 ELF 依赖；Recommends 声明外部格式工具（p7zip-full、zip、unzip、unar、cpio…），在线机 `apt install` 时按需带入 |
-| `bamboozip-offline_1.28.5-2kylin1_arm64.deb` | 离线套件 = 主包 + 依赖闭包 `debs/` + 只装缺失的安装脚本 + `manifest.txt`（sha256 清单） |
+| `bamboozip_1.28.5-3kylin1_arm64.deb` | 主包。Depends 仅声明真实 ELF 依赖；Recommends 声明外部格式工具（p7zip-full、zip、unzip、unar、cpio…），在线机 `apt install` 时按需带入 |
+| `bamboozip-offline_1.28.5-3kylin1_arm64.deb` | 离线套件 = 主包 + 依赖闭包 `debs/` + 只装缺失的安装脚本 + `manifest.txt`（sha256 清单） |
 
 基线：`ubuntu:20.04`（focal）容器构建 —— 与麒麟 V10 SP1 同源（glibc 2.31 / GCC 9.3 / 包名一致），
 产物在目标机无任何系统组件升级需求。构建后自动做 glibc 符号门禁（≤ 2.31）与载荷自检。
@@ -59,14 +62,14 @@ glibc 符号版本在**链接期**由构建机 libc 固化进二进制，运行�
 ### 在线机
 
 ```bash
-sudo apt install ./bamboozip_1.28.5-2kylin1_arm64.deb
+sudo apt install ./bamboozip_1.28.5-3kylin1_arm64.deb
 # Recommends 里的 p7zip-full/zip/unzip/unar/cpio 由 apt 自动拉齐
 ```
 
 ### 离线机
 
 ```bash
-sudo dpkg -i bamboozip-offline_1.28.5-2kylin1_arm64.deb
+sudo dpkg -i bamboozip-offline_1.28.5-3kylin1_arm64.deb
 # postinst 经 systemd-run 延迟 10 秒自动执行安装脚本(锁释放后);
 # 无 systemd 环境按提示手动执行:
 sudo /usr/lib/bamboozip-offline/install-offline.sh
