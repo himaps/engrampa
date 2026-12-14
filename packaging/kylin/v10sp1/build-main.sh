@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_ROOT="${1:-$SCRIPT_DIR/../../..}"
 SRC_ROOT="$(cd "$SRC_ROOT" && pwd)"
 
-VERSION="${BAMBOOZIP_PKG_VERSION:-1.28.5-2kylin1}"
+VERSION="${BAMBOOZIP_PKG_VERSION:-1.28.5-3kylin1}"
 ARCH="$(dpkg --print-architecture)"
 GLIBC_BASELINE=2.31            # 麒麟 V10 SP1 / focal
 MESON_PIN=0.63.3               # focal apt 的 meson 0.53 偏旧,钉 pip 版保证语法兼容
@@ -77,19 +77,28 @@ prepare_submodules() {
 
 # ------------------------------------------------------- 麒麟 libpeony-dev
 # peony-qt(UKUI)右键插件只需头文件(纯接口实现,不链接 libpeony)。
-# 从麒麟 10.1 归档取 libpeony-dev,解包到 /usr/include 供编译。
+# 头文件已 vendor 进仓库 peony/include/peony-qt/(见其 README 的来源/刷新方法)。
+# 仅当 vendor 缺失时才回退到从麒麟归档取 libpeony-dev 解包;
+# 取不到则 die(不再静默跳过 —— 缺插件出包会让 UKUI 右键菜单整体失效,
+# 1.28.5-2kylin1 的教训:归档抖动被静默跳过,插件没进包,CI 仍绿)。
 prepare_peony_headers() {
+    local vend="$SRC_ROOT/peony/include/peony-qt/menu-plugin-iface.h"
+    if [ -f "$vend" ]; then
+        log "peony-qt headers vendored in repo (peony/include/peony-qt/), no network needed"
+        return 0
+    fi
+    log "WARNING: vendored peony headers missing, falling back to Kylin libpeony-dev"
     log "fetching Kylin libpeony-dev headers (for the peony-qt plugin)"
     local idx="/tmp/kylin-10.1-main-Packages.gz"
     curl -sf --retry 4 --retry-delay 15 --max-time 240 -o "$idx" \
         "http://archive.kylinos.cn/kylin/KYLIN-ALL/dists/10.1/main/binary-arm64/Packages.gz" \
-        || { log "WARNING: Kylin index unavailable, peony plugin will be skipped"; return 0; }
+        || die "Kylin index unavailable and vendored headers missing - peony plugin cannot build"
     local fn
     fn="$(zcat "$idx" | awk '/^Package: libpeony-dev$/{f=1;next} f&&/^Filename:/{print $2; f=0}' || true)"
-    [ -n "$fn" ] || { log "WARNING: libpeony-dev not in Kylin index, peony plugin will be skipped"; return 0; }
+    [ -n "$fn" ] || die "libpeony-dev not in Kylin index and vendored headers missing - peony plugin cannot build"
     curl -sf --retry 5 --retry-delay 10 --max-time 240 -o /tmp/libpeony-dev.deb \
         "http://archive.kylinos.cn/kylin/KYLIN-ALL/$fn" \
-        || { log "WARNING: libpeony-dev download failed, peony plugin will be skipped"; return 0; }
+        || die "libpeony-dev download failed and vendored headers missing - peony plugin cannot build"
     dpkg-deb -x /tmp/libpeony-dev.deb / \
         || die "failed to extract libpeony-dev headers"
     log "libpeony-dev headers installed: $(ls /usr/include/peony-qt/menu-plugin-iface.h 2>/dev/null || echo MISSING)"
@@ -234,9 +243,10 @@ selfcheck() {
         # 不用 grep -q 于管道(指南红线: SIGPIPE 误杀生产端),grep 全量读取
         printf '%s\n' "$listing" | grep -- "$path\$" >/dev/null || die "payload self-check: $path NOT in deb"
     done
-    # peony-qt 右键插件(麒麟桌面必备件;若头文件缺失被跳过则会在此报缺失)
+    # peony-qt 右键插件(麒麟 UKUI 桌面核心功能,缺失=右键无菜单):
+    # 硬断言,不再 WARNING。缺它 = 目标机文件管理器无任何 BambooZIP 入口。
     printf '%s\n' "$listing" | grep "peony-extensions/libpeony-menu-plugin-bamboozip.so\$" >/dev/null \
-        || log "WARNING: peony-qt menu plugin not in payload (skipped at build?)"
+        || die "payload self-check: peony-qt menu plugin NOT in deb (UKUI right-click would be dead)"
     log "payload self-check passed"
 
     log "glibc gate (baseline $GLIBC_BASELINE)"

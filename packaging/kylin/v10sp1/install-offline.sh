@@ -4,7 +4,8 @@
 # 铁律(与项目麒麟适配指南一致):
 #   1. 依赖闭包只装"目标机缺失"的包,绝不升级/替换任何已安装包
 #      (没有任何版本比较后的"升级"分支);
-#   2. BambooZIP 与预装 engrampa 不同包名,dpkg 层面共存,互不覆盖;
+#   2. BambooZIP 与预装 engrampa 不同包名,且载荷与其文件零相交
+#      (由构建期 check-collisions 门禁强制,≥1.28.5-3kylin1),dpkg 层面真共存;
 #   3. 装完 ldd 复验,报告"全部就绪"或"仍缺清单",不静默失败。
 #
 # 用法: sudo /usr/lib/bamboozip-offline/install-offline.sh
@@ -221,6 +222,6 @@ command -v glib-compile-schemas >/dev/null 2>&1 \
     && glib-compile-schemas /usr/share/glib-2.0/schemas >>"$LOG" 2>&1 || true
 
 log "================================================================"
-log "全部就绪: engrampa $MAIN_VER 及依赖、外部格式工具均已可用。"
+log "全部就绪: bamboozip $MAIN_VER 及依赖、外部格式工具均已可用。"
 log "================================================================"
 exit 0

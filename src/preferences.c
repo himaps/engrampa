@@ -28,57 +28,15 @@
 #include "fr-window.h"
 
 /*
- * BambooZIP 首次启动的一次性迁移: 旧 engrampa schema(org.mate.engrampa)里
- * 用户已配置的命名模板与预设密码,在新 schema 值仍为默认时拷贝过来。
- * 旧 schema 属于可能共存的 engrampa,只读不写、不清理。
+ * 注意: 曾经有一次性迁移函数, 把旧 engrampa schema(org.mate.engrampa)的
+ * 命名模板/预设密码拷贝到新 schema。已删除(真机事故实证):
+ * 麒麟预装 engrampa 1.24.0 的 org.mate.engrampa.dialogs.batch-add
+ * 只有 default-extension/other-options/volume-size 三个键,
+ * 对不存在的键调 g_settings_get_string 走 GLib g_error(fatal) → 启动即崩。
+ * 而旧 schema 在真实世界(engrampa 官方任何版本)从未有过这两个键,
+ * 迁移在真实世界永远拷不到值, 只制造崩溃面。若未来需要, 必须
+ * g_settings_schema_has_key() 双守卫(键存在才读)后重新引入。
  */
-/* BambooZIP: 首次启动时从旧 engrampa schema 一次性迁移命名模板/预设密码 */
-void
-bamboozip_migrate_legacy_settings (void)
-{
-	GSettingsSchemaSource  *source;
-	GSettingsSchema        *legacy_schema = NULL;
-	GSettings              *legacy = NULL;
-	GSettings              *current;
-	char                   *tmpl = NULL;
-	char                   *pwd = NULL;
-
-	source = g_settings_schema_source_get_default ();
-	if (source == NULL)
-		return;
-
-	legacy_schema = g_settings_schema_source_lookup (source,
-						         "org.mate.engrampa.dialogs.batch-add",
-						         TRUE);
-	if (legacy_schema == NULL)
-		return;   /* 旧 engrampa 未安装或 schema 未编译,无事可做 */
-
-	legacy = g_settings_new_full (legacy_schema, NULL, NULL);
-	current = g_settings_new (ENGRAMPA_SCHEMA_BATCH_ADD);
-
-	/* 仅在新值仍为默认时迁移(用户显式改过新值则以新值为准) */
-	tmpl = g_settings_get_string (current, "naming-template");
-	if ((tmpl != NULL) && (strcmp (tmpl, "${NAME}") == 0)) {
-		char *legacy_tmpl = g_settings_get_string (legacy, "naming-template");
-		if ((legacy_tmpl != NULL) && (*legacy_tmpl != '\0'))
-			g_settings_set_string (current, "naming-template", legacy_tmpl);
-		g_free (legacy_tmpl);
-	}
-
-	pwd = g_settings_get_string (current, "default-password");
-	if ((pwd != NULL) && (*pwd == '\0')) {
-		char *legacy_pwd = g_settings_get_string (legacy, "default-password");
-		if ((legacy_pwd != NULL) && (*legacy_pwd != '\0'))
-			g_settings_set_string (current, "default-password", legacy_pwd);
-		g_free (legacy_pwd);
-	}
-
-	g_free (pwd);
-	g_free (tmpl);
-	g_object_unref (current);
-	g_object_unref (legacy);
-	g_settings_schema_unref (legacy_schema);
-}
 
 void
 pref_util_save_window_geometry (GtkWindow  *window,

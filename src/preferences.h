@@ -84,8 +84,10 @@
 #define CAJA_SCHEMA			"org.mate.caja.preferences"
 #define CAJA_CLICK_POLICY		"click-policy"
 
-/* BambooZIP: 首次启动时从旧 engrampa schema 一次性迁移命名模板/预设密码 */
-void bamboozip_migrate_legacy_settings (void);
+/* 迁移函数已删除(2026-12): 旧 engrampa 1.24.0 的 schema 没有
+   naming-template/default-password 键, 对其读取走 GLib g_error 导致
+   启动即崩; 且该迁移在真实世界(官方 engrampa 从未有过这两个键)
+   永远拷不到值。详见 preferences.c 顶部注释。 */
 
 void pref_util_save_window_geometry (GtkWindow *window,
                                      const char *dialog_id);

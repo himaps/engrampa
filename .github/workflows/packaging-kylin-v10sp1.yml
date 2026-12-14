@@ -63,6 +63,18 @@ jobs:
         run: |
           bash packaging/kylin/v10sp1/make-offline.sh
 
+      - name: Payload collision gate (zero intersection with engrampa baseline)
+        run: |
+          chmod +x packaging/kylin/v10sp1/check-collisions.sh
+          packaging/kylin/v10sp1/check-collisions.sh dist/bamboozip_*_arm64.deb
+          packaging/kylin/v10sp1/check-collisions.sh dist/bamboozip-offline_*_arm64.deb
+
+      - name: Payload must contain the peony-qt plugin (UKUI right-click)
+        run: |
+          dpkg-deb -c dist/bamboozip_*_arm64.deb \
+            | grep -E 'peony-extensions/libpeony-menu-plugin-bamboozip\.so\$' \
+            || { echo "peony plugin missing from deb - UKUI right-click would be dead"; exit 1; }
+
       - name: Show artifacts + checksums
         run: |
           ls -lh dist/ dist/verify-baseline/ dist/verify-baseline-kylin/
@@ -124,9 +136,71 @@ jobs:
         run: |
           BAMBOOZIP_SKIP_XVFB=1 bash packaging/kylin/v10sp1/verify-offline.sh "$PWD/dist"
 
+      - name: "Payload must contain peony plugin (UKUI target core feature)"
+        run: |
+          test -f /usr/lib/*/peony-extensions/libpeony-menu-plugin-bamboozip.so \
+            || { echo "peony plugin not installed - UKUI right-click menu would be absent"; exit 1; }
+
+  verify-coexist:
+    # 共存回归门禁: 预装 engrampa 1.24.0(与麒麟目标机同版本) 的 focal 容器里
+    # 真装 bamboozip, 全程禁止 --force; 断言双向不破坏。
+    # 修复 1.28.5-2kylin1 真机事故: 载荷 679 路径与 engrampa-common 相交,
+    # dpkg 报 "trying to overwrite" 拒装; 本 job 让该类问题在 CI 即红。
+    name: verify coexistence with preinstalled engrampa 1.24.0
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: ubuntu:20.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: bamboozip-kylin-v10sp1-arm64
+          path: dist
+
+      - name: Install preinstalled-engrampa baseline + xvfb
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              engrampa=1.24.0-2 engrampa-common=1.24.0-2 xvfb dbus-x11
+          dpkg -l engrampa engrampa-common | grep '^ii'
+
+      - name: Install bamboozip (no --force allowed)
+        run: |
+          dpkg -i -- dist/bamboozip_*_arm64.deb
+          dpkg --configure -a
+          dpkg -l bamboozip | grep '^ii'
+
+      - name: Coexistence assertions
+        run: |
+          # 1) engrampa 的所有文件仍在(无覆盖)
+          dpkg -L engrampa-common | grep -v '^/$' | while read -r f; do
+            [ -e "$f" ] || { echo "MISSING after bamboozip install: $f"; exit 1; }
+          done
+          dpkg -L engrampa | grep -v '^/$' | while read -r f; do
+            [ -e "$f" ] || { echo "MISSING after bamboozip install: $f"; exit 1; }
+          done
+          # 2) 路径零相交(运行时再验一次, 防构建脚本被绕过)
+          bash packaging/kylin/v10sp1/check-collisions.sh dist/bamboozip_*_arm64.deb
+          # 3) 双双可启动: 8 秒存活被 timeout 杀掉 = 返回 124
+          xvfb-run -a timeout 8 engrampa 2>/dev/null;  test $? -eq 124 && echo "engrampa alive"
+          xvfb-run -a timeout 8 bamboozip 2>&1 | tee /tmp/bz.log; grep -v '^$' /tmp/bz.log | grep -Eq 'GLib-GIO-ERROR|does not contain a key' && { echo "bamboozip startup error in log"; exit 1; }
+          # 4) 各自 schema 独立
+          gsettings get org.mate.bamboozip.dialogs.batch-add naming-template
+          gsettings list-keys org.mate.engrampa.dialogs.batch-add | grep -q 'volume-size'
+
+      - name: "Reverse assertion - removing bamboozip leaves engrampa intact"
+        run: |
+          dpkg -r bamboozip
+          dpkg -l engrampa engrampa-common | grep '^ii'
+          xvfb-run -a timeout 8 engrampa 2>/dev/null; test $? -eq 124 && echo "engrampa still alive"
+
   release:
     name: upload release (on tag)
-    needs: [build, verify, verify-kylin]
+    needs: [build, verify, verify-kylin, verify-coexist]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:

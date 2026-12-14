@@ -11,8 +11,8 @@ apps_icons = [
 ]
 
 actions_icons = [
-  ['16x16', 'add-folder-to-archive.png', 'extract-archive.png', 'add-files-to-archive.png'],
-  ['24x24', 'add-folder-to-archive.png', 'extract-archive.png', 'add-files-to-archive.png'],
+  ['16x16', 'bamboozip-add-folder-to-archive.png', 'bamboozip-extract-archive.png', 'bamboozip-add-files-to-archive.png'],
+  ['24x24', 'bamboozip-add-folder-to-archive.png', 'bamboozip-extract-archive.png', 'bamboozip-add-files-to-archive.png'],
 ]
 
 foreach icon: actions_icons

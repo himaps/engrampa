@@ -37,22 +37,22 @@
   <object class="GtkImage" id="menu_icon_extract">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
-    <property name="icon-name">extract-archive</property>
+    <property name="icon-name">bamboozip-extract-archive</property>
   </object>
   <object class="GtkImage" id="menu_icon_extract1">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
-    <property name="icon-name">extract-archive</property>
+    <property name="icon-name">bamboozip-extract-archive</property>
   </object>
   <object class="GtkImage" id="menu_icon_extract2">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
-    <property name="icon-name">extract-archive</property>
+    <property name="icon-name">bamboozip-extract-archive</property>
   </object>
   <object class="GtkImage" id="menu_icon_extract3">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
-    <property name="icon-name">extract-archive</property>
+    <property name="icon-name">bamboozip-extract-archive</property>
   </object>
   <object class="GtkImage" id="menu_icon_properties">
     <property name="visible">True</property>
@@ -157,12 +157,12 @@
   <object class="GtkImage" id="menu_icon_add_files">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
-    <property name="icon-name">add-files-to-archive</property>
+    <property name="icon-name">bamboozip-add-files-to-archive</property>
   </object>
   <object class="GtkImage" id="menu_icon_add_folder">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
-    <property name="icon-name">add-folder-to-archive</property>
+    <property name="icon-name">bamboozip-add-folder-to-archive</property>
   </object>
   <object class="GtkImage" id="menu_icon_stop">
     <property name="visible">True</property>
@@ -656,7 +656,7 @@
       <object class="GtkToolButton" id="tool_extract_item">
         <property name="visible">1</property>
         <property name="label" translatable="yes">Extract</property>
-        <property name="icon-name">extract-archive</property>
+        <property name="icon-name">bamboozip-extract-archive</property>
         <property name="tooltip-text" translatable="yes">Extract files from the archive</property>
         <property name="action-name">win.ExtractToolbar</property>
       </object>
@@ -669,7 +669,7 @@
     <child>
       <object class="GtkToolButton" id="tool_add_files_item">
         <property name="visible">1</property>
-        <property name="icon-name">add-files-to-archive</property>
+        <property name="icon-name">bamboozip-add-files-to-archive</property>
         <property name="tooltip-text" translatable="yes">Add files to the archive</property>
         <property name="action-name">win.AddFilesToolbar</property>
       </object>
@@ -677,7 +677,7 @@
     <child>
       <object class="GtkToolButton" id="tool_add_folder_item">
         <property name="visible">1</property>
-        <property name="icon-name">add-folder-to-archive</property>
+        <property name="icon-name">bamboozip-add-folder-to-archive</property>
         <property name="tooltip-text" translatable="yes">Add a folder to the archive</property>
         <property name="action-name">win.AddFolderToolbar</property>
       </object>

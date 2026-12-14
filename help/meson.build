@@ -1,4 +1,4 @@
-gnome.yelp('engrampa',
+gnome.yelp('bamboozip',
   sources : [
     'index.docbook',
     'legal.xml',

@@ -38,19 +38,6 @@ i18n.merge_file(
   install_dir : join_paths(datadir, 'applications')
 )
 
-# .service files
-
-service_data = configuration_data()
-service_data.set('libexecdir', join_paths(prefix, get_option('libexecdir')))
-
-configure_file(
-  input : 'org.mate.BambooZIP.service.in',
-  output : 'org.mate.BambooZIP.service',
-  configuration : service_data,
-  install : true,
-  install_dir : join_paths(datadir, 'dbus-1/services')
-)
-
 # .appdata file
 
 appdata_data = configuration_data()
