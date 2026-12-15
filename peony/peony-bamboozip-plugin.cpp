@@ -137,7 +137,7 @@ PeonyBamboozipPlugin::menuActions (Peony::MenuPluginInterface::Types types,
 
 	QStringList uris = selectionUris;
 
-	QAction *instant = new QAction (QStringLiteral ("压缩为 %1").arg (shown), NULL);
+	QAction *instant = new QAction (QStringLiteral ("BambooZIP 压缩为 %1").arg (shown), NULL);
 	instant->setIcon (QIcon::fromTheme (QStringLiteral ("package-x-generic")));
 	connect (instant, &QAction::triggered, [uris, parentDir] () {
 		QStringList args;
@@ -147,7 +147,7 @@ PeonyBamboozipPlugin::menuActions (Peony::MenuPluginInterface::Types types,
 	});
 	actions << instant;
 
-	QAction *encrypted = new QAction (QStringLiteral ("压缩为加密压缩文件"), NULL);
+	QAction *encrypted = new QAction (QStringLiteral ("BambooZIP 压缩为加密压缩文件"), NULL);
 	encrypted->setIcon (QIcon::fromTheme (QStringLiteral ("package-x-generic")));
 	connect (encrypted, &QAction::triggered, [uris, parentDir] () {
 		QStringList args;

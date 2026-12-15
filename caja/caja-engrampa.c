@@ -541,7 +541,7 @@ caja_fr_get_file_items (CajaMenuProvider *provider,
 			expanded = naming_template_expand (tmpl, base);
 			preview = preview_archive_name (expanded, def_ext);
 
-			label = g_strdup_printf (_("Compress to %s"), preview);
+			label = g_strdup_printf (_("BambooZIP compress to %s"), preview);
 			item = caja_menu_item_new ("BambooZip::add_template",
 						   label,
 						   _("Create an archive named from the naming template, without a dialog"),
@@ -558,7 +558,7 @@ caja_fr_get_file_items (CajaMenuProvider *provider,
 			items = g_list_append (items, item);
 
 			item = caja_menu_item_new ("BambooZip::add_encrypted",
-						   _("Compress to Encrypted Archive"),
+						   _("BambooZIP compress to encrypted archive"),
 						   _("Create an archive with the preset password, without a dialog"),
 						   "package-x-generic");
 			g_signal_connect (item,
