@@ -50,7 +50,14 @@ if get_option('peony-actions')
           'to build without the plugin, pass -Dpeony-actions=false explicitly')
   endif
 
-  peony_inc_flag = ['-I' + meson.current_source_dir() / 'include'] if have_vendored else []
+  # (meson 0.63 解析器不支持此处三目写法, 用普通 if/else)
+  if have_vendored
+    peony_inc_flag = ['-I' + meson.current_source_dir() / 'include']
+    plugin_incdirs = [config_inc, peony_inc]
+  else
+    peony_inc_flag = []
+    plugin_incdirs = [config_inc]
+  endif
   moc_gen = custom_target('peony-plugin-moc',
     input: 'peony-bamboozip-plugin.h',
     output: 'moc_peony-bamboozip-plugin.cpp',
@@ -63,7 +70,6 @@ if get_option('peony-actions')
               '-I/usr/include',
               '@INPUT@', '-o', '@OUTPUT@'])
 
-  plugin_incdirs = [config_inc] + ([peony_inc] if have_vendored else [])
   shared_module('peony-menu-plugin-bamboozip',
     ['peony-bamboozip-plugin.cpp', moc_gen],
     dependencies: [qt5core_dep, qt5gui_dep, qt5widgets_dep],

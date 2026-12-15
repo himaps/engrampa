@@ -238,6 +238,11 @@
     **coexist job 真装对手包后启动**；③ 条件构建静默跳过插件照样全绿——需要
     **载荷自检 die + 安装后断言**。铁律：任何"目标机一定装着 X / 一定缺失 Y"的假设，
     CI 必须有一个 job 把该状态真的造出来验一遍，且"缺失=die"而非"缺失=WARNING"。
+24. **meson 0.63 解析器不吃三目表达式**：`A = [x] if cond else []` 报
+    "Expecting endif got if"（0.63 mparser 对该位置三目支持不全）——一律改写为
+    普通 if/else 赋值。本地防回归：`python -c "from mesonbuild import mparser; ..."`
+    对全部 meson.build 做 AST 解析（pip meson==0.63.3，CI 同款钉版），
+    提交前 10 秒跑一遍，别等 CI 红。
 
 ---
 
