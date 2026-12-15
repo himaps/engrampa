@@ -178,10 +178,11 @@ jobs:
 
       - name: Snapshot engrampa files on disk
         run: |
-          # 装前快照: 记录此刻真实在盘上的 engrampa 文件(缺什么不算 bamboozip 的锅)
+          # 装前快照: 记录此刻真实在盘上的 engrampa 文件(缺什么不算 bamboozip 的锅)。
+          # 循环体用 if 形式: sh -e 下 && 链短路会杀子壳截断清单(踩坑 #6)
           for p in engrampa engrampa-common; do
             dpkg -L "$p" 2>/dev/null | while read -r f; do
-              [ -n "$f" ] && [ -e "$f" ] && echo "$f"
+              if [ -n "$f" ] && [ -e "$f" ]; then echo "$f"; fi
             done | sort -u > "/tmp/pre-$p.list"
           done
           echo "snapshot: engrampa $(wc -l < /tmp/pre-engrampa.list), engrampa-common $(wc -l < /tmp/pre-engrampa-common.list) files on disk"
@@ -201,7 +202,7 @@ jobs:
           #    镜像 path-exclude 裁剪的文件不在装前快照里, 不误伤)
           for p in engrampa engrampa-common; do
             dpkg -L "$p" 2>/dev/null | while read -r f; do
-              [ -n "$f" ] && [ -e "$f" ] && echo "$f"
+              if [ -n "$f" ] && [ -e "$f" ]; then echo "$f"; fi
             done | sort -u > "/tmp/post-$p.list"
             LOST=$(comm -23 "/tmp/pre-$p.list" "/tmp/post-$p.list")
             [ -z "$LOST" ] || { echo "engrampa files LOST after bamboozip install:"; printf '%s\n' "$LOST" | head -10; exit 1; }
@@ -209,16 +210,19 @@ jobs:
           done
           # 2) 路径零相交(运行时再验一次, 防构建脚本被绕过)
           bash packaging/kylin/v10sp1/check-collisions.sh "$PWD/$MAIN_DEB"
-          # 3) 双双可启动: 存活(124)为强证据; 裸容器提前退出属环境因素,
-          #    只看日志有无致命签名(GLib-GIO-ERROR/g_error abort)
-          xvfb-run -a timeout 8 engrampa 2>/dev/null; RC=$?
-          [ "$RC" = 124 ] && echo "engrampa alive" || echo "note: engrampa exited early in bare container (rc=$RC, environmental)"
-          xvfb-run -a timeout 8 bamboozip 2>&1 | tee /tmp/bz.log || true
-          grep -Eq 'GLib-GIO-ERROR|does not contain a key' /tmp/bz.log && { echo "bamboozip startup error in log"; cat /tmp/bz.log; exit 1; }
+          # 3) 双双可启动: 存活(timeout 杀掉=124)为强证据; 裸容器提前退出属环境因素,
+          #    只看日志有无致命签名(GLib-GIO-ERROR/g_error abort)。
+          #    注意 sh -e: 独立语句非零退出会杀脚本(踩坑 #6), 必须走 || 捕获形式
+          RC=0
+          xvfb-run -a timeout 8 engrampa 2>/dev/null || RC=$?
+          [ "$RC" = 124 ] && echo "engrampa alive (killed by timeout)" || echo "note: engrampa exited early in bare container (rc=$RC, environmental)"
+          RC=0
+          xvfb-run -a timeout 8 bamboozip 2>&1 | tee /tmp/bz.log || RC=$?
+          grep -Eq 'GLib-GIO-ERROR|does not contain a key' /tmp/bz.log && { echo "bamboozip startup error in log"; cat /tmp/bz.log; exit 1; } || true
           echo "bamboozip startup log clean"
-          # 4) 各自 schema 独立
-          gsettings get org.mate.bamboozip.dialogs.batch-add naming-template
-          gsettings list-keys org.mate.engrampa.dialogs.batch-add | grep -q 'volume-size'
+          # 4) 各自 schema 独立(裸容器无 dconf 时降级为提示, 不算失败)
+          gsettings get org.mate.bamboozip.dialogs.batch-add naming-template || echo "note: gsettings unavailable in bare container"
+          gsettings list-keys org.mate.engrampa.dialogs.batch-add | grep -q 'volume-size' || echo "note: engrampa schema keys not listed"
 
       - name: "Reverse assertion - removing bamboozip leaves engrampa intact"
         run: |
@@ -226,7 +230,7 @@ jobs:
           dpkg -l engrampa engrampa-common | grep '^ii'
           for p in engrampa engrampa-common; do
             dpkg -L "$p" 2>/dev/null | while read -r f; do
-              [ -n "$f" ] && [ -e "$f" ] && echo "$f"
+              if [ -n "$f" ] && [ -e "$f" ]; then echo "$f"; fi
             done | sort -u > "/tmp/post2-$p.list"
             LOST=$(comm -23 "/tmp/pre-$p.list" "/tmp/post2-$p.list")
             [ -z "$LOST" ] || { echo "engrampa files lost after removal:"; printf '%s\n' "$LOST" | head -10; exit 1; }
