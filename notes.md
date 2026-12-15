@@ -249,7 +249,8 @@
 ## 五、待办 / 已知边界
 
 - 命名模板/预设密码默认存 dconf 明文（见注意事项 #5）。
-- help/ yelp 文档仍是 engrampa 原名（未品牌化，非必需）。
+- help yelp 目标已改名 `bamboozip`（安装路径不再与 engrampa 相交）；仅 `figures/` 图片**文件名**仍保留 `engrampa_*` 前缀（无路径冲突，非必需，未重命名）。
 - autotools 遗留文件（Makefile.am/configure.ac）未随改名同步——meson/CI 路径不用它们。
 - verify-kylin 容器缺桌面（peony 不在），右键菜单行为以真机抽验为准。
 - 上游 builds.yml/release.yml 已 disable_manually（防止重复构建/发版冲突，可随时重新启用）。
+- 3kylin1 CI（4d79612）：build / verify-kylin / verify-coexist 三绿；干净 focal verify 一度假红（focal verify job 体自 8f3c041 绿版起字节未变，仅菜单文案+coexist job 变化），按 flake 处理并重触发确认。
