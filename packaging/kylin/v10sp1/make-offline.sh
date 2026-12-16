@@ -26,6 +26,17 @@ CACHE_DIR="$SRC_ROOT/offline-cache"
 log() { echo "[make-offline] $*"; }
 die() { echo "[make-offline] ERROR: $*" >&2; exit 1; }
 
+# deb 完整性校验: 必须能完整解出 control + data 两个成员。截断文件
+# (curl 拉取麒麟归档时被中断残留的半成品) 会在此报 "lzma: unexpected end of
+# input" / "unexpected end of file or stream", 判为无效。-c 强制完整读 data.tar
+# 以捕捉 data 成员截断(3kylin1 focal verify 事故: verify-baseline-kylin/dbus
+# 的 data 成员被截断, 装到产物里, 安装时 "lzma unexpected end of input")。
+deb_ok() {
+    dpkg-deb -I "$1" >/dev/null 2>&1 || return 1
+    dpkg-deb -c "$1" >/dev/null 2>&1 || return 1
+    return 0
+}
+
 [ -f "$MAIN_DEB" ] || die "main deb not found: $MAIN_DEB (run build-main.sh first)"
 
 # ---------------------------------------------------------------- 黑名单
@@ -286,10 +297,23 @@ PYEOF
                  while read -r fn; do
                      [ -n "$fn" ] || continue
                      base="$(basename "$fn")"
-                     [ -f "$base" ] && continue
-                     curl -sf --retry 5 --retry-delay 10 --max-time 240 -O "$KYLIN_MIRROR/$fn" \
+                     # 仅当存在已通过完整性校验的完整 deb 才跳过; 截断/半成品
+                     # 删除重拉。纯 [ -f ] 会把上一轮残留的 partial 文件放行
+                     # 进产物(3kylin1 focal verify 事故根因)。
+                     if [ -f "$base" ] && deb_ok "$base"; then
+                         continue
+                     fi
+                     rm -f "$base"
+                     curl -sf --retry 5 --retry-delay 10 --max-time 240 -o "$base" "$KYLIN_MIRROR/$fn" \
                          || failed="$failed
 $fn"
+                     # curl 未报失败(恰在尾部断连、exit 0)残留的 partial 也回
+                     # 失败清单重拉
+                     if [ -f "$base" ] && ! deb_ok "$base"; then
+                         failed="$failed
+$fn"
+                         rm -f "$base"
+                     fi
                  done <<< "$pending"
                  pending="${failed#
 }"
@@ -440,6 +464,26 @@ download_verify_baseline() {
         || die "failed to download verify-baseline fixtures"
 }
 
+# ---------------------------------------------------------------- 产物完整性门禁
+# 全量扫三个目录(闭包 / 麒麟夹具 / focal 夹具)的 .deb 完整性: 任一无法
+# 完整解出(截断下载)即硬失败, 绝不把坏产物打进 artifact(3kylin1 focal
+# verify 红灯根因: 截断的麒麟 dbus 夹具被打进产物, 安装时 "lzma unexpected
+# end of input")。红线: 构建侧 fail fast, 不让它漏到目标机。
+validate_debs() {
+    local dir d bad=0
+    for dir in "$CACHE_DIR" "$DIST_OUT/verify-baseline" "$DIST_OUT/verify-baseline-kylin"; do
+        [ -d "$dir" ] || continue
+        for d in "$dir"/*.deb; do
+            [ -f "$d" ] || continue
+            if ! deb_ok "$d"; then
+                echo "[make-offline] ERROR: corrupt/truncated deb: $d" >&2
+                bad=1
+            fi
+        done
+    done
+    [ "$bad" -eq 0 ] || die "deb integrity gate failed: truncated/corrupt debs present, re-run the build"
+}
+
 # ---------------------------------------------------------------- 组包
 assemble() {
     log "assembling offline deb root"
@@ -513,6 +557,7 @@ main() {
     download_kylin_specific
     download_kylin_fixtures
     download_verify_baseline
+    validate_debs
     assemble
     selfcheck
     # 夹具完整性:验证 job 依赖这两个目录,缺失要在此刻大声报错
