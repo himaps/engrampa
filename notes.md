@@ -253,4 +253,7 @@
 - autotools 遗留文件（Makefile.am/configure.ac）未随改名同步——meson/CI 路径不用它们。
 - verify-kylin 容器缺桌面（peony 不在），右键菜单行为以真机抽验为准。
 - 上游 builds.yml/release.yml 已 disable_manually（防止重复构建/发版冲突，可随时重新启用）。
-- 3kylin1 CI（4d79612）：build / verify-kylin / verify-coexist 三绿；干净 focal verify 一度假红（focal verify job 体自 8f3c041 绿版起字节未变，仅菜单文案+coexist job 变化），按 flake 处理并重触发确认。
+- **3kylin1 focal verify 红灯真因（非 flake）**：`verify-baseline-kylin/dbus` 夹具从 `archive.kylinos.cn` 下载时被**截断**（`lzma: unexpected end of input`），而下载循环用裸 `[ -f ]` 把半成品当"已下载"跳过 → 坏夹具被打进产物。修复（`04825d1`）：`deb_ok()`（`dpkg-deb -I/-c` 全解 control+data）+ 循环改"完整才跳过、截断删除重拉" + 构建期 `validate_debs()` 硬门禁（任一坏 deb 即 build 失败，绝不进产物）。此后 run 49731812939 / tag run 49786844645 全绿，L5 审计 0 FAIL。
+- **报告（外部独立 dpkg 实测）核实结论**：P0a（force-overwrite 残留机升级会删 679 个 engrampa 文件）与 P0b（已装旧版时离线包非交互静默中止）均**真**；"菜单无 BambooZIP 标识"与"CI 无门禁/无 coexist"两条**误**（`43bb1e4` 已加前缀、`04825d1` 已有 5-job workflow+相交门禁+coexist+完整性门禁）。
+- **4kylin1 加固**：`install-offline.sh` 非交互+已装旧版时由"静默 die"改为"自动继续 + 醒目日志"（`BAMBOOZIP_OFFLINE_STRICT=1` 可保留旧硬中止），避免"装了但没生效"。版本默认 3kylin1→4kylin1。
+- **force-overwrite 残留机安全升级序**（engrampa 必保可用）：`dpkg -i 离线包` → `sudo BAMBOOZIP_OFFLINE_YES=1 /usr/lib/bamboozip-offline/install-offline.sh`（4kylin1 起可省略该变量）→ `sudo apt-get install --reinstall engrampa engrampa-common`（还原被删帮助/图标）→ 验证三者 `ii` 且双双 `--version`。

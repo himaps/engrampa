@@ -45,10 +45,20 @@ if [ -n "$INSTALLED_VER" ] && [ "$INSTALLED_VER" != "$MAIN_VER" ]; then
                 y|Y|yes|YES) ;;
                 *) die "aborted by user" ;;
             esac
-        else
+        elif [ "${BAMBOOZIP_OFFLINE_STRICT:-0}" = "1" ]; then
             die "非交互环境(systemd-run)检测到已装 BambooZIP $INSTALLED_VER。
   为防误操作,自动安装已中止。请确认后手动执行:
       sudo BAMBOOZIP_OFFLINE_YES=1 $0"
+        else
+            # 默认策略(非交互): 自动继续升级,但日志醒目提示。用户装离线包即
+            # 表达"我要装这一版"的意图,静默中止反而造成"装了但没生效"的
+            # 不可预见问题(2kylin1 残留机实证)。红线不变: 只升级 bamboozip
+            # 本体 + 装缺失依赖,系统组件仍零升级。要保留旧的硬中止设 STRICT=1。
+            log "================================================================"
+            log "WARNING(非交互,自动继续): 将升级 bamboozip $INSTALLED_VER -> $MAIN_VER。"
+            log "  仅升级 bamboozip 本体 + 安装缺失依赖;系统组件保持零升级。"
+            log "  如需禁止非交互自动升级,请设 BAMBOOZIP_OFFLINE_STRICT=1 重跑。"
+            log "================================================================"
         fi
     fi
 fi
