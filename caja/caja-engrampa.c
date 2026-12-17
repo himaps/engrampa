@@ -177,9 +177,21 @@ add_instant_callback (CajaMenuItem *item,
 	g_string_free (cmd, TRUE);
 }
 
+/* "BambooZIP 设置…": 打开命名设置对话框(命名模板 + 预设密码), 保存后一键
+ * 压缩自动套用。无需选中文件。 */
+static void
+naming_settings_callback (CajaMenuItem *item,
+			  gpointer      user_data)
+{
+	GString *cmd;
+
+	cmd = g_string_new ("bamboozip --naming-settings");
+	g_spawn_command_line_async (cmd->str, NULL);
+	g_string_free (cmd, TRUE);
+}
+
 /* ---- 一步到位压缩的菜单标签支持:与 src/naming-template.c 同义的
  * 小型展开(扩展模块独立编译,不便链接主程序源文件) ---- */
-
 static gboolean
 is_strftime_spec_char (char c)
 {
@@ -569,6 +581,18 @@ caja_fr_get_file_items (CajaMenuProvider *provider,
 						"files",
 						caja_file_info_list_copy (files),
 						(GDestroyNotify) caja_file_info_list_free);
+			items = g_list_append (items, item);
+
+			/* 设置项: 打开命名设置对话框(命名模板 + 预设密码), 保存后
+			 * 一键压缩自动套用; 无需选中文件。 */
+			item = caja_menu_item_new ("BambooZip::naming_settings",
+						   _("BambooZIP 设置…"),
+						   _("Open the naming/preset-password settings"),
+						   "preferences-other");
+			g_signal_connect (item,
+					  "activate",
+					  G_CALLBACK (naming_settings_callback),
+					  NULL);
 			items = g_list_append (items, item);
 
 			g_free (preview);

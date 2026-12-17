@@ -499,6 +499,10 @@ assemble() {
     install -m 644 "$MAIN_DEB" "$OFFLINE_ROOT/usr/lib/bamboozip-offline/pkgs/"
     install -m 755 "$SCRIPT_DIR/install-offline.sh" \
         "$OFFLINE_ROOT/usr/lib/bamboozip-offline/install-offline.sh"
+    # 无源/force-overwrite 残留机的 engrampa 保护脚本(备份/还原/校验),
+    # 随离线包分发到目标机, 供升级前后保住预装 engrampa 完整可用。
+    install -m 755 "$SCRIPT_DIR/restore-engrampa.sh" \
+        "$OFFLINE_ROOT/usr/lib/bamboozip-offline/restore-engrampa.sh"
     install -m 644 "$SRC_ROOT/COPYING" \
         "$OFFLINE_ROOT/usr/share/doc/bamboozip-offline/copyright"
 
@@ -527,6 +531,8 @@ selfcheck() {
     # dpkg-deb -c 的路径带 ./ 前缀,按路径后缀+行尾锚定;不用 grep -q(SIGPIPE 红线)
     printf '%s\n' "$listing" | grep "usr/lib/bamboozip-offline/install-offline.sh\$" >/dev/null \
         || die "self-check: install-offline.sh NOT in deb"
+    printf '%s\n' "$listing" | grep "usr/lib/bamboozip-offline/restore-engrampa.sh\$" >/dev/null \
+        || die "self-check: restore-engrampa.sh NOT in deb"
     printf '%s\n' "$listing" | grep "usr/lib/bamboozip-offline/manifest.txt\$" >/dev/null \
         || die "self-check: manifest NOT in deb"
     printf '%s\n' "$listing" | grep "usr/lib/bamboozip-offline/pkgs/bamboozip_${VERSION}_${ARCH}.deb\$" >/dev/null \

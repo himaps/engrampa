@@ -32,6 +32,7 @@
 #include "eggsmclient.h"
 
 #include "fr-init.h"
+#include "dlg-batch-add.h"
 
 static char **remaining_args;
 static char  *add_to = NULL;
@@ -41,6 +42,7 @@ static int    encrypt_add;
 static char  *extract_to = NULL;
 static int    extract;
 static int    extract_here;
+static int    naming_settings;
 static char  *default_url = NULL;
 
 static void
@@ -68,6 +70,10 @@ static const GOptionEntry options[] = {
 
 	{ "encrypt", '\0', 0, G_OPTION_ARG_NONE, &encrypt_add,
 	  N_("Use the preset password when creating the archive"),
+	  NULL },
+
+	{ "naming-settings", '\0', 0, G_OPTION_ARG_NONE, &naming_settings,
+	  N_("Open the naming/preset-password settings dialog and quit"),
 	  NULL },
 
 	{ "extract-to", 'e', 0, G_OPTION_ARG_STRING, &extract_to,
@@ -330,6 +336,18 @@ main (int argc, char **argv)
 	program_argv0 = argv[0];
 
 #ifdef ENABLE_NLS
+	/* 本产品面向中文用户: 若环境未显式指定"非 C/POSIX"的 locale,
+	 * 则默认按中文显示, 避免 LANG 缺失/为空/C 时界面全英文。
+	 * 已显式设为其他语言(LANG/LC_MESSAGES)时尊重之, 不强行覆盖。 */
+	{
+		const char *lc   = g_getenv ("LC_MESSAGES");
+		const char *lang = g_getenv ("LANG");
+		gboolean explicit_locale =
+		    ((lc   != NULL) && (*lc   != '\0') && (g_strcmp0 (lc,   "C") != 0) && (g_strcmp0 (lc,   "POSIX") != 0))
+		    || ((lang != NULL) && (*lang != '\0') && (g_strcmp0 (lang, "C") != 0) && (g_strcmp0 (lang, "POSIX") != 0));
+		if (! explicit_locale)
+			setenv ("LC_MESSAGES", "zh_CN.UTF-8", 0);
+	}
 	bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
 	bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
 	textdomain (GETTEXT_PACKAGE);
@@ -352,6 +370,15 @@ main (int argc, char **argv)
 	}
 
 	g_option_context_free (context);
+
+	if (naming_settings) {
+		/* 独立"命名设置"模式: 不建主窗口, 直接弹设置框(模板 + 预设密码),
+		 * 阻塞到 应用/取消 后退出。供 `bamboozip --naming-settings` 与
+		 * 右键菜单"设置…"入口使用。 */
+		gtk_init (NULL, NULL);
+		fr_open_naming_settings_dialog ();
+		return EXIT_SUCCESS;
+	}
 
 	g_set_application_name (_("BambooZIP"));
 	gtk_window_set_default_icon_name ("bamboozip");

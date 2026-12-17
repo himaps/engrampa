@@ -28,4 +28,8 @@
 void dlg_batch_add_files (FrWindow *window,
 			  GList    *file_list);
 
+/* 独立弹出"命名设置"对话框(模板 + 预设密码), 阻塞至 应用/取消;
+ * 供 `bamboozip --naming-settings` 及右键菜单"设置…"入口调用。 */
+void fr_open_naming_settings_dialog (void);
+
 #endif /* DLG_BATCH_ADD_H */

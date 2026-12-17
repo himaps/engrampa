@@ -111,14 +111,27 @@ PeonyBamboozipPlugin::menuActions (Peony::MenuPluginInterface::Types types,
 {
 	QList<QAction *> actions;
 
-	if (! m_enabled || selectionUris.isEmpty ())
+	if (! m_enabled)
 		return actions;
 
 	if (! (types & (Peony::MenuPluginInterface::DirectoryView
 			| Peony::MenuPluginInterface::DesktopWindow)))
 		return actions;
 
-	/* 单选且本身是压缩包 → 不注入(右键已有解压项) */
+	/* 设置项: 右键菜单内始终可用(无需选中), 打开"命名设置"对话框
+	 * (命名模板 + 预设密码, 支持 ${NAME}【%Y_%m_%d】 之类名+日期)。 */
+	QAction *settings = new QAction (QStringLiteral ("BambooZIP 设置…"), NULL);
+	settings->setIcon (QIcon::fromTheme (QStringLiteral ("preferences-other")));
+	connect (settings, &QAction::triggered, []() {
+		QProcess::startDetached (QStringLiteral ("bamboozip"),
+					 QStringList () << QStringLiteral ("--naming-settings"));
+	});
+	actions << settings;
+
+	if (selectionUris.isEmpty ())
+		return actions;
+
+	/* 单选且本身是压缩包 → 不注入压缩项(右键已有解压项) */
 	if ((selectionUris.size () == 1)
 	    && has_archive_ext (QUrl (selectionUris.first ()).fileName ()))
 		return actions;

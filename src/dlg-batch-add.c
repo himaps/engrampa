@@ -577,6 +577,14 @@ show_naming_settings_dialog (GtkWindow *parent)
 	g_object_unref (settings);
 }
 
+/* 独立入口: 供 `bamboozip --naming-settings` 与右键菜单"设置…"调用。
+ * 无需主窗口, 直接弹命名设置框(模板 + 预设密码), 阻塞到 应用/取消。 */
+void
+fr_open_naming_settings_dialog (void)
+{
+	show_naming_settings_dialog (NULL);
+}
+
 /* 去掉最后一个扩展名(BandiZip 的 ${NAME} 语义;对目录名同样适用,
  * 只在单文件场景调用,避免误剥目录名里的点) */
 static char *
