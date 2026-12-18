@@ -70,6 +70,12 @@ endif
 config_data = configuration_data()
 config_data.set_quoted('GETTEXT_PACKAGE', gettext_package)
 config_data.set_quoted('MATELOCALEDIR', join_paths(prefix, get_option('localedir')))
+# NLS/gettext: C 端 i18n 初始化(main.c/server.c 的 bindtextdomain)与
+# _() 翻译宏都包在 #ifdef ENABLE_NLS 里。meson 移植后一直没定义 ENABLE_NLS
+# 与 LOCALEDIR, 导致所有翻译代码被编译剔除 → 无论 locale 界面恒为英文
+# (真机反馈 ②)。此处显式开启; .mo 已由 po/meson.build 的 i18n.gettext 安装。
+config_data.set_quoted('LOCALEDIR', join_paths(prefix, get_option('localedir')))
+config_data.set('ENABLE_NLS', 1)
 config_data.set_quoted('PACKAGE_NAME', meson.project_name())
 config_data.set_quoted('PACKAGE_VERSION', meson.project_version())
 config_data.set_quoted('VERSION', meson.project_version())
