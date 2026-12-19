@@ -19,7 +19,9 @@ engrampa 的机器**（679 路径相交 dpkg 拒装 / 装后启动崩 / 无 peon
 - `1.28.5-6kylin1` 起：启用 NLS（gettext），默认中文界面（zh_CN）。
 - `1.28.5-7kylin1` 起：peony 右键插件 `.qtmetadata` 携带宿主版本 `3.2.2`
   （物理机 UKUI 右键菜单不出现的根因：版本缺失被 peony plugin-manager 静默跳过；
-  现 setup 期交叉校验 + 构建自检 + verify-kylin 断言 + postinst 告警四层门禁）。
+  Qt 5.12 moc 不写版本对，构建期以纯 Python ELF 过滤器克隆官方 3.2.2+1009 插件的
+  16B 版本块进 `.qtmetadata`，配 setup 期交叉校验 + 官方样本逐字节形状门禁 +
+  裸串自检/verify-kylin 断言 + postinst 告警）。
 
 ## 产物
 
