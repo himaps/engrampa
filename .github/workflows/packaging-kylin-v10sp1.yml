@@ -168,6 +168,16 @@ jobs:
       # "set -o pipefail"(dash 不支持), 管道收尾均用 sed/case 自然传播失败。
       - name: "host QPluginLoader parses our plugin metadata (end-to-end GFB-020 gate)"
         run: |
+          # 容器自带 apt 源(麒麟归档)但本地索引为空 —— 先 update 再装。
+          # qtbase5-dev 在 10.1 universe 组件: 若当前源未覆盖 universe,
+          # 从已有 main 源行推导补一行再 update(缺了它编译 QPluginLoader 测试件无头文件)。
+          apt-get update -q
+          if ! apt-cache show qtbase5-dev >/dev/null 2>&1; then
+            LINE="$(grep -rh '^deb .*KYLIN-ALL.*/main ' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | sed -n 1p)"
+            [ -n "$LINE" ] || { echo "no kylin main apt line found; cannot derive universe source"; exit 1; }
+            echo "$(echo "$LINE" | sed 's|/main |/universe |')" >> /etc/apt/sources.list
+            apt-get update -q
+          fi
           apt-get install -y -q --no-install-recommends peony-extensions g++ qtbase5-dev pkg-config
           cat > /tmp/qpl-test.cpp <<'CPP'
           #include <QPluginLoader>
