@@ -3,7 +3,7 @@
 面向银河麒麟桌面操作系统 V10 SP1（aarch64）的 BambooZIP 1.28.5（engrampa 衍生）构建与离线交付。
 遵循项目沉淀的麒麟适配指南（focal 同源基线、离线闭包、只装缺失零升级）。
 
-**与预装 engrampa 共存**（自 `1.28.5-3kylin1` 起，现役 `1.28.5-7kylin1`）：包名不同（`bamboozip`）且载荷
+**与预装 engrampa 共存**（自 `1.28.5-3kylin1` 起，现役 `1.28.5-8kylin1`）：包名不同（`bamboozip`）且载荷
 与其文件**零相交**（构建期 check-collisions 门禁 + deb 完整性门禁强制，CI verify-coexist 真装验证）——
 安装无需备份回滚，双向卸载互不破坏。**注意：2kylin1 及更早版本不能用于已装
 engrampa 的机器**（679 路径相交 dpkg 拒装 / 装后启动崩 / 无 peony 插件）。
@@ -22,13 +22,16 @@ engrampa 的机器**（679 路径相交 dpkg 拒装 / 装后启动崩 / 无 peon
   Qt 5.12 moc 不写版本对，构建期以纯 Python ELF 过滤器克隆官方 3.2.2+1009 插件的
   16B 版本块进 `.qtmetadata`，配 setup 期交叉校验 + 官方样本逐字节形状门禁 +
   裸串自检/verify-kylin 断言 + postinst 告警）。
+- `1.28.5-8kylin1` 起：全面替换 BambooZIP v2 新图标（`16/22/24/32/48/64/128/256/512`
+  全 9 尺寸高清 Lanczos 缩放，透明底无小字糊边），并移除上游遗留的旧蓝色 engrampa
+  矢量图 `scalable/apps/bamboozip.svg`（防止 UKUI/GTK 优先命中旧 SVG）。
 
 ## 产物
 
 | 文件 | 内容 |
 |---|---|
-| `bamboozip_1.28.5-7kylin1_arm64.deb` | 主包。Depends 仅声明真实 ELF 依赖；Recommends 声明外部格式工具（p7zip-full、zip、unzip、unar、cpio…），在线机 `apt install` 时按需带入 |
-| `bamboozip-offline_1.28.5-7kylin1_arm64.deb` | 离线套件 = 主包 + 依赖闭包 `debs/` + 只装缺失的安装脚本（4kylin1 起非交互自动继续升级）+ `manifest.txt`（sha256 清单） |
+| `bamboozip_1.28.5-8kylin1_arm64.deb` | 主包。Depends 仅声明真实 ELF 依赖；Recommends 声明外部格式工具（p7zip-full、zip、unzip、unar、cpio…），在线机 `apt install` 时按需带入 |
+| `bamboozip-offline_1.28.5-8kylin1_arm64.deb` | 离线套件 = 主包 + 依赖闭包 `debs/` + 只装缺失的安装脚本（4kylin1 起非交互自动继续升级）+ `manifest.txt`（sha256 清单） |
 
 基线：`ubuntu:20.04`（focal）容器构建 —— 与麒麟 V10 SP1 同源（glibc 2.31 / GCC 9.3 / 包名一致），
 产物在目标机无任何系统组件升级需求。构建后自动做 glibc 符号门禁（≤ 2.31）与载荷自检。
@@ -76,14 +79,14 @@ glibc 符号版本在**链接期**由构建机 libc 固化进二进制，运行�
 ### 在线机
 
 ```bash
-sudo apt install ./bamboozip_1.28.5-7kylin1_arm64.deb
+sudo apt install ./bamboozip_1.28.5-8kylin1_arm64.deb
 # Recommends 里的 p7zip-full/zip/unzip/unar/cpio 由 apt 自动拉齐
 ```
 
 ### 离线机
 
 ```bash
-sudo dpkg -i bamboozip-offline_1.28.5-7kylin1_arm64.deb
+sudo dpkg -i bamboozip-offline_1.28.5-8kylin1_arm64.deb
 # postinst 经 systemd-run 延迟 10 秒自动执行安装脚本(锁释放后);
 # 无 systemd 环境按提示手动执行:
 sudo /usr/lib/bamboozip-offline/install-offline.sh

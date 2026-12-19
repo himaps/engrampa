@@ -37,4 +37,6 @@ foreach icon: apps_icons
   )
 endforeach
 
-install_subdir('scalable', install_dir : join_paths(datadir, 'icons', 'hicolor'))
+# 不再安装上游遗留的 scalable/apps/bamboozip.svg(旧 engrampa 蓝色图标):
+# 全部 9 个尺寸(16-512)均提供 BambooZIP 新图标 PNG, 去掉旧 SVG 避免
+# UKUI/GTK/Qt 在开始菜单/任务栏/HiDPI 下优先命中旧蓝色图标。

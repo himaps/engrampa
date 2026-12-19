@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_ROOT="${1:-$SCRIPT_DIR/../../..}"
 SRC_ROOT="$(cd "$SRC_ROOT" && pwd)"
 
-VERSION="${BAMBOOZIP_PKG_VERSION:-1.28.5-7kylin1}"
+VERSION="${BAMBOOZIP_PKG_VERSION:-1.28.5-8kylin1}"
 ARCH="$(dpkg --print-architecture)"
 MAIN_DEB="$SRC_ROOT/dist/bamboozip_${VERSION}_${ARCH}.deb"
 DIST_OUT="$SRC_ROOT/dist"
