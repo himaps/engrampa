@@ -12,7 +12,7 @@
  * (the actual GFB-020 host-skip check).
  */
 #include <QPluginLoader>
-#include <QPluginMetaData>
+#include <qpluginmeta.h>   /* Qt 5.12: 旧式小写头文件名 (PascalCase 是 5.15+ 才有的) */
 #include <cstdio>
 
 int main(int argc, char** argv)
