@@ -27,7 +27,13 @@ class PeonyBamboozipPlugin : public QObject, public Peony::MenuPluginInterface
 {
     Q_OBJECT
     Q_INTERFACES(Peony::MenuPluginInterface)
-    Q_PLUGIN_METADATA(IID "org.ukui.peony-qt.plugin-iface.MenuPluginInterface")
+    // FILE: moc 构建时读同目录的 bamboozip-plugin.json 嵌入 .qtmetadata。
+    // peony 宿主侧 plugin-manager.cpp 做 value("version") != VERSION → continue,
+    // 版本缺失/不符 = 插件被静默跳过(无日志、无菜单, GFB-020)。
+    // 版本值必须与宿主 libpeony 的 qmake VERSION(当前 3.2.2)一致;
+    // 变更时同步改本 json + meson 选项 peony-plugin-version(setup 期交叉校验)。
+    Q_PLUGIN_METADATA(IID "org.ukui.peony-qt.plugin-iface.MenuPluginInterface"
+                      FILE "bamboozip-plugin.json")
 
 public:
     explicit PeonyBamboozipPlugin (QObject *parent = nullptr);

@@ -32,3 +32,8 @@ option('peony-actions',
   type : 'boolean',
   value : true,
   description : 'Build the peony-qt (UKUI) context menu plugin')
+
+option('peony-plugin-version',
+  type : 'string',
+  value : '3.2.2',
+  description : 'peony-qt host version the menu plugin .qtmetadata must carry; peony plugin manager silently skips plugins whose version does not match. Cross-checked against peony/bamboozip-plugin.json at setup time.')

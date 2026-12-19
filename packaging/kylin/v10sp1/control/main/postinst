@@ -21,6 +21,19 @@ case "$1" in
         elif command -v update-icon-caches >/dev/null 2>&1; then
             update-icon-caches /usr/share/icons/hicolor || true
         fi
+        # .qtmetadata 版本核对(GFB-020): 宿主 peony 的 plugin-manager 拿插件
+        # .qtmetadata 的 version 与其 qmake VERSION(当前 3.2.2, 见源树
+        # peony/bamboozip-plugin.json)比对, 不符 → 插件被静默跳过,
+        # UKUI 右键菜单消失且无日志。宿主版本可能漂移, 故仅大声告警、
+        # 绝不阻塞安装。
+        if [ -f /usr/lib/aarch64-linux-gnu/libpeony.so.3 ]; then
+            if ! grep -aqF '3.2.2' /usr/lib/aarch64-linux-gnu/libpeony.so.3; then
+                echo "bamboozip: WARNING: host /usr/lib/aarch64-linux-gnu/libpeony.so.3" \
+                     "does not carry plugin ABI version 3.2.2; the BambooZIP peony" \
+                     "menu plugin may be silently skipped (UKUI right-click menu absent)." \
+                     "Check peony/bamboozip-plugin.json in the source tree." >&2
+            fi
+        fi
         ;;
 esac
 

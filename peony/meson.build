@@ -58,6 +58,21 @@ if get_option('peony-actions')
     peony_inc_flag = []
     plugin_incdirs = [config_inc]
   endif
+
+  # .qtmetadata 版本门禁(GFB-020): 宿主 peony 的 plugin-manager.cpp 做
+  # value("version") != VERSION → continue, 版本缺失/不符 = 插件被静默跳过
+  # (无日志、无菜单)。moc 按"源文件所在目录"解析 Q_PLUGIN_METADATA 的 FILE,
+  # 故 bamboozip-plugin.json 必须静态放在源树(与头文件同目录);
+  # peony-plugin-version 选项是同步校验源: 与 json 不一致 → setup 即失败。
+  peony_plugin_version = get_option('peony-plugin-version')
+  jsonmod = import('json')
+  meta_json = jsonmod.load(files('bamboozip-plugin.json'))
+  if meta_json['version'] != peony_plugin_version
+    error('peony/bamboozip-plugin.json version "' + meta_json['version'] +
+          '" != -Dpeony-plugin-version "' + peony_plugin_version +
+          '": keep both in sync (host peony qmake VERSION)')
+  endif
+
   moc_gen = custom_target('peony-plugin-moc',
     input: 'peony-bamboozip-plugin.h',
     output: 'moc_peony-bamboozip-plugin.cpp',

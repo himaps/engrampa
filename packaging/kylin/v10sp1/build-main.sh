@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_ROOT="${1:-$SCRIPT_DIR/../../..}"
 SRC_ROOT="$(cd "$SRC_ROOT" && pwd)"
 
-VERSION="${BAMBOOZIP_PKG_VERSION:-1.28.5-6kylin1}"
+VERSION="${BAMBOOZIP_PKG_VERSION:-1.28.5-7kylin1}"
 ARCH="$(dpkg --print-architecture)"
 GLIBC_BASELINE=2.31            # 麒麟 V10 SP1 / focal
 MESON_PIN=0.63.3               # focal apt 的 meson 0.53 偏旧,钉 pip 版保证语法兼容
@@ -247,6 +247,20 @@ selfcheck() {
     # 硬断言,不再 WARNING。缺它 = 目标机文件管理器无任何 BambooZIP 入口。
     printf '%s\n' "$listing" | grep "peony-extensions/libpeony-menu-plugin-bamboozip.so\$" >/dev/null \
         || die "payload self-check: peony-qt menu plugin NOT in deb (UKUI right-click would be dead)"
+    # .qtmetadata 版本门禁(GFB-020: 宿主 peony plugin-manager 做
+    # value("version") != VERSION → continue, 缺版本 = 插件被静默跳过,
+    # UKUI 右键无菜单且无任何日志): moc 构建时把源树
+    # peony/bamboozip-plugin.json 嵌入 .so, 版本串必须出现在二进制里,
+    # 缺则硬失败 —— 不允许"没菜单的包"静默进件。
+    local plugin_so expected_ver so_strings
+    plugin_so="$(find "$SRC_ROOT/pkg-root" -name '*peony-menu-plugin-bamboozip*.so' | sed -n 1p)"
+    [ -n "$plugin_so" ] || die "payload self-check: peony plugin .so not found in pkg-root"
+    expected_ver="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' \
+        "$SRC_ROOT/peony/bamboozip-plugin.json")"
+    [ -n "$expected_ver" ] || die "payload self-check: cannot read version from peony/bamboozip-plugin.json"
+    so_strings="$(strings "$plugin_so" 2>/dev/null || true)"
+    printf '%s\n' "$so_strings" | grep -qF "\"$expected_ver\"" \
+        || die "payload self-check: .qtmetadata version \"$expected_ver\" not embedded in peony plugin .so (plugin would be silently skipped by peony)"
     log "payload self-check passed"
 
     log "glibc gate (baseline $GLIBC_BASELINE)"

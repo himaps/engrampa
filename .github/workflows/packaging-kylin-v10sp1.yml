@@ -144,6 +144,23 @@ jobs:
           test -f /usr/lib/*/peony-extensions/libpeony-menu-plugin-bamboozip.so \
             || { echo "peony plugin not installed - UKUI right-click menu would be absent"; exit 1; }
 
+      # GFB-020 门禁: .qtmetadata version 必须嵌入插件 .so(宿主 plugin-manager
+      # 版本不匹配会静默跳过插件), 版本值取自源树 peony/bamboozip-plugin.json;
+      # 宿主 libpeony 侧只做大声告警, 不阻塞。
+      - name: "peony plugin .qtmetadata version embedded (silent-skip gate)"
+        run: |
+          PV="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' peony/bamboozip-plugin.json | sed -n 1p)"
+          [ -n "$PV" ] || { echo "cannot read plugin version from peony/bamboozip-plugin.json"; exit 1; }
+          SO="$(find /usr/lib -name 'libpeony-menu-plugin-bamboozip.so' 2>/dev/null | sed -n 1p)"
+          [ -n "$SO" ] || { echo "peony plugin .so not installed"; exit 1; }
+          strings "$SO" | grep -aF "\"$PV\"" \
+            || { echo "plugin .so lacks embedded .qtmetadata version $PV - peony will silently skip the plugin"; exit 1; }
+          echo "peony plugin .so carries .qtmetadata version $PV - OK"
+          if [ -f /usr/lib/aarch64-linux-gnu/libpeony.so.3 ] \
+             && ! grep -aqF "$PV" /usr/lib/aarch64-linux-gnu/libpeony.so.3; then
+            echo "WARNING: host libpeony.so.3 lacks version string $PV - plugin may be silently skipped on this host; update peony/bamboozip-plugin.json"
+          fi
+
   verify-coexist:
     # 共存回归门禁: 预装 engrampa 1.24.0(与麒麟目标机同版本) 的 focal 容器里
     # 真装 bamboozip, 全程禁止 --force; 断言双向不破坏。
