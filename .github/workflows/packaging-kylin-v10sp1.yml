@@ -176,18 +176,30 @@ jobs:
           # 管道收尾均用 sed/case 自然传播失败。
           [ -f dist/qpl-test ] || { echo "dist/qpl-test missing from build artifacts"; exit 1; }
           chmod +x dist/qpl-test
-          # 宿主 Qt5 运行时(仅 QPluginLoader 测试件需要; 两个插件 .so 都不被 dlopen)
-          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/dists/10.1/main/binary-arm64/Packages.gz" -o /tmp/main-Packages.gz \
-            || { echo "kylin main index download failed"; exit 1; }
-          FN="$(zcat /tmp/main-Packages.gz | awk '/^Package: libqt5core5a$/{f=1} f&&/^Filename:/{print $2; exit}')"
-          [ -n "$FN" ] || { echo "libqt5core5a not in 10.1/main index"; exit 1; }
-          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/$FN" -o /tmp/libqt5core5a.deb \
-            || { echo "libqt5core5a download failed: $FN"; exit 1; }
-          dpkg -x /tmp/libqt5core5a.deb /tmp/qtrt
-          QTPATH="$(find /tmp/qtrt -name 'libQt5Core.so.5' | sed -n 1p | sed 's|/libQt5Core.so.*$||')"
-          [ -n "$QTPATH" ] || { echo "libQt5Core.so.5 not found after extraction"; exit 1; }
+          # 宿主 Qt5 运行时(仅 QPluginLoader 测试件需要; 两个插件 .so 都不被 dlopen):
+          # Core 在 main, Test(QPluginMetaData) 在 universe; curl + dpkg -x 不跑维护脚本
+          for SUITE in "10.1/main" "10.1/universe"; do
+            curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/dists/$SUITE/binary-arm64/Packages.gz" \
+              -o "/tmp/idx-$(echo "$SUITE" | tr '/' '-').gz" \
+              || { echo "kylin $SUITE index download failed"; exit 1; }
+          done
+          FNC="$(zcat /tmp/idx-10.1-main.gz | awk '/^Package: libqt5core5a$/{f=1} f&&/^Filename:/{print $2; exit}')"
+          FNT="$(zcat /tmp/idx-10.1-universe.gz | awk '/^Package: libqt5test5$/{f=1} f&&/^Filename:/{print $2; exit}')"
+          [ -n "$FNC" ] || { echo "libqt5core5a not in 10.1/main index"; exit 1; }
+          [ -n "$FNT" ] || { echo "libqt5test5 not in 10.1/universe index"; exit 1; }
+          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/$FNC" -o /tmp/qtcore.deb \
+            || { echo "libqt5core5a download failed: $FNC"; exit 1; }
+          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/$FNT" -o /tmp/qttest.deb \
+            || { echo "libqt5test5 download failed: $FNT"; exit 1; }
+          dpkg -x /tmp/qtcore.deb /tmp/qtrt
+          dpkg -x /tmp/qttest.deb /tmp/qtrt
+          mkdir /tmp/qtlibs
+          find /tmp/qtrt -name 'libQt5*.so.5*' | while read -r f; do cp -L "$f" /tmp/qtlibs/; done
+          QTPATH=/tmp/qtlibs
+          [ -f /tmp/qtlibs/libQt5Core.so.5 ] || { echo "libQt5Core.so.5 not found after extraction"; exit 1; }
+          [ -f /tmp/qtlibs/libQt5Test.so.5 ] || { echo "libQt5Test.so.5 not found after extraction"; exit 1; }
           # 对照组: 官方 peony 插件(同样归档获取, 不安装)
-          OFN="$(zcat /tmp/main-Packages.gz | awk '/^Package: peony-open-terminal$/{f=1} f&&/^Filename:/{print $2; exit}')"
+          OFN="$(zcat /tmp/idx-10.1-main.gz | awk '/^Package: peony-open-terminal$/{f=1} f&&/^Filename:/{print $2; exit}')"
           [ -n "$OFN" ] || { echo "peony-open-terminal not in 10.1/main index"; exit 1; }
           curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/$OFN" -o /tmp/peony-open-terminal.deb \
             || { echo "peony-open-terminal download failed: $OFN"; exit 1; }

@@ -293,8 +293,9 @@ selfcheck() {
 # 宿主 QPluginLoader 的真实解析行为(GFB-020 决定门禁)。
 build_qpl_test() {
     log "building host-loader test binary (dist/qpl-test)"
+    # QPluginLoader 在 QtCore, QPluginMetaData 在 Qt5Test —— 两个都要链
     g++ -O2 "$SRC_ROOT/peony/qpl-test.cpp" -o "$DIST_OUT/qpl-test" \
-        $(pkg-config --cflags --libs Qt5Core) || die "qpl-test build failed"
+        $(pkg-config --cflags --libs Qt5Core Qt5Test) || die "qpl-test build failed"
 }
 
 # ------------------------------------------------------- peony .qtmetadata 宿主版本门禁
