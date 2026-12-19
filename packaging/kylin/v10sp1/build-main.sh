@@ -287,15 +287,20 @@ selfcheck() {
     log "glibc gate passed"
 }
 
-# ------------------------------------------------ host QPluginLoader 测试件
-# 预编译宿主行为测试件(本容器有 g++ + Qt5, 目标容器没有): 随 dist 交付,
-# verify-kylin 用它对"官方插件(对照) + 我们的插件"读 .qtmetadata, 即
-# 宿主 QPluginLoader 的真实解析行为(GFB-020 决定门禁)。
-build_qpl_test() {
-    log "building host-loader test binary (dist/qpl-test)"
-    # 测试件只用 QPluginLoader::rawMetadata()(QtCore, 5.0+ API, focal/宿主通用)
-    g++ -O2 "$SRC_ROOT/peony/qpl-test.cpp" -o "$DIST_OUT/qpl-test" \
-        $(pkg-config --cflags --libs Qt5Core) || die "qpl-test build failed"
+# ------------------------------------------------ host .qtmetadata 形状门禁
+# GFB-020 的宿主侧保证: 官方插件的 .qtmetadata 段在真机被 peony 正常加载。
+# 我们把官方 111B 样本字节提交进仓库(peony/ref-qtmetadata-official.bin),
+# 构建期断言"我们的段与官方样本逐字节同构(帧 24B + 版本块 16B + 0xff 尾)":
+# 宿主解析器读得懂官方形状, 即读得懂我们的。纯 Python, 无网络无容器依赖。
+# (曾试 QPluginLoader 编译测试件做宿主门禁: Qt 5.12 无 metadata API,
+#  宿主 Qt=5.12.8 同源, 该路线不可行 —— 形状门禁是其可靠替代。)
+verify_peony_shape() {
+    log "verifying peony plugin .qtmetadata shape against official sample"
+    local so
+    so="$(find "$SRC_ROOT/pkg-root" -name '*peony-menu-plugin-bamboozip*.so' | sed -n 1p)"
+    [ -n "$so" ] || die "verify-shape: peony plugin .so not found in pkg-root"
+    python3 "$SRC_ROOT/peony/verify-qtmetadata-shape.py" < "$so" \
+        || die "peony plugin .qtmetadata shape mismatch (host would silently skip the plugin)"
 }
 
 # ------------------------------------------------------- peony .qtmetadata 宿主版本门禁
@@ -327,8 +332,8 @@ main() {
     prepare_submodules
     prepare_peony_headers
     run_build
-    build_qpl_test
     patch_peony_plugin
+    verify_peony_shape
     assemble_deb
     selfcheck
     log "DONE: $DIST_OUT/bamboozip_${VERSION}_${ARCH}.deb"

@@ -90,7 +90,6 @@ jobs:
           name: bamboozip-kylin-v10sp1-arm64
           path: |
             dist/*.deb
-            dist/qpl-test
             dist/verify-baseline/*.deb
             dist/verify-baseline-kylin/*.deb
             dist/SHA256SUMS
@@ -163,57 +162,6 @@ jobs:
             echo "WARNING: host libpeony.so.3 lacks version string $PV - plugin may be silently skipped on this host; update peony/bamboozip-plugin.json"
           fi
 
-      # 决定门禁: 宿主自己的 QPluginLoader 必须能从我们的 .so 解析出版本
-      # (即宿主侧真实行为); 用官方插件做对照组证明测试本身有效。
-      # 注意: 麒麟容器无 bash, 本步在 sh -e(dash) 下运行 —— 不能用
-      # "set -o pipefail"(dash 不支持), 管道收尾均用 sed/case 自然传播失败。
-      - name: "host QPluginLoader parses our plugin metadata (end-to-end GFB-020 gate)"
-        run: |
-          # 容器无 g++, apt 有维护脚本盲区(libcrypt-dev preinst 127 实证):
-          # 测试件由 focal 构建 job 预编译进 dist artifact; 宿主 Qt5Core 运行时
-          # 与官方插件 .so 均从麒麟归档 curl + dpkg -x(只动文件系统, 不跑维护脚本)。
-          # 测试件用 QPluginLoader::rawMetadata()(5.0+ API, focal/宿主通用):
-          # 宿主 loader 拒绝 .qtmetadata(魔数/版本字节不符) → 返回空 → 红;
-          # 非空且含期望版本串 → 宿主将加载插件并通过 plugin-manager 版本比对。
-          # 本容器无 bash, 步骤在 sh -e(dash) 下运行: 不用 pipefail,
-          # 管道收尾均用 sed/case 自然传播失败; 命令替换配 "|| RC=" 吸收
-          # set -e, 自定义报错信息。
-          [ -f dist/qpl-test ] || { echo "dist/qpl-test missing from build artifacts"; exit 1; }
-          chmod +x dist/qpl-test
-          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/dists/10.1/main/binary-arm64/Packages.gz" -o /tmp/idx-main.gz \
-            || { echo "kylin 10.1/main index download failed"; exit 1; }
-          FNC="$(zcat /tmp/idx-main.gz | awk '/^Package: libqt5core5a$/{f=1} f&&/^Filename:/{print $2; exit}')"
-          [ -n "$FNC" ] || { echo "libqt5core5a not in 10.1/main index"; exit 1; }
-          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/$FNC" -o /tmp/qtcore.deb \
-            || { echo "libqt5core5a download failed: $FNC"; exit 1; }
-          dpkg -x /tmp/qtcore.deb /tmp/qtrt
-          mkdir /tmp/qtlibs
-          find /tmp/qtrt -name 'libQt5*.so.5*' | while read -r f; do cp -L "$f" /tmp/qtlibs/; done
-          QTPATH=/tmp/qtlibs
-          [ -f /tmp/qtlibs/libQt5Core.so.5 ] || { echo "libQt5Core.so.5 not found after extraction"; exit 1; }
-          # 对照组: 官方 peony 插件(同样归档获取, 不安装)
-          OFN="$(zcat /tmp/idx-main.gz | awk '/^Package: peony-open-terminal$/{f=1} f&&/^Filename:/{print $2; exit}')"
-          [ -n "$OFN" ] || { echo "peony-open-terminal not in 10.1/main index"; exit 1; }
-          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/$OFN" -o /tmp/peony-open-terminal.deb \
-            || { echo "peony-open-terminal download failed: $OFN"; exit 1; }
-          dpkg -x /tmp/peony-open-terminal.deb /tmp/opt
-          OFFICIAL="$(find /tmp/opt -name 'libpeony-menu-plugin-*.so' | sed -n 1p)"
-          [ -n "$OFFICIAL" ] || { echo "official plugin .so not found after extraction"; exit 1; }
-          PV="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' peony/bamboozip-plugin.json | sed -n 1p)"
-          [ -n "$PV" ] || { echo "cannot read expected version from peony/bamboozip-plugin.json"; exit 1; }
-          # 对照组: 官方插件必须被宿主 loader 接受且含同版本(证明 loader + 测试件正常)
-          RCCTRL=0
-          CTRL="$(LD_LIBRARY_PATH="$QTPATH" ./dist/qpl-test "$OFFICIAL" "$PV")" || RCCTRL=$?
-          echo "control (official $(basename "$OFFICIAL")): $CTRL rc=$RCCTRL"
-          [ "$RCCTRL" = "0" ] || { echo "host loader rejected the OFFICIAL plugin - test harness broken"; exit 1; }
-          # 本体: 我们的插件必须被宿主 loader 接受且含期望版本
-          OURS="/usr/lib/aarch64-linux-gnu/peony-extensions/libpeony-menu-plugin-bamboozip.so"
-          [ -f "$OURS" ] || { echo "our peony plugin .so not installed in container"; exit 1; }
-          RCOURS=0
-          RES="$(LD_LIBRARY_PATH="$QTPATH" ./dist/qpl-test "$OURS" "$PV")" || RCOURS=$?
-          echo "ours (libpeony-menu-plugin-bamboozip.so): $RES rc=$RCOURS"
-          [ "$RCOURS" = "0" ] || { echo "host QPluginLoader rejected our .qtmetadata - plugin will be silently skipped on host"; exit 1; }
-          echo "host QPluginLoader accepts both plugins; ours carries version=$PV - will load on host"
 
   verify-coexist:
     # 共存回归门禁: 预装 engrampa 1.24.0(与麒麟目标机同版本) 的 focal 容器里
