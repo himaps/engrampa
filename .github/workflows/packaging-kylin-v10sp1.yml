@@ -164,9 +164,10 @@ jobs:
 
       # 决定门禁: 宿主自己的 QPluginLoader 必须能从我们的 .so 解析出版本
       # (即宿主侧真实行为); 用官方插件做对照组证明测试本身有效。
+      # 注意: 麒麟容器无 bash, 本步在 sh -e(dash) 下运行 —— 不能用
+      # "set -o pipefail"(dash 不支持), 管道收尾均用 sed/case 自然传播失败。
       - name: "host QPluginLoader parses our plugin metadata (end-to-end GFB-020 gate)"
         run: |
-          set -euo pipefail
           apt-get install -y -q --no-install-recommends peony-extensions g++ qtbase5-dev pkg-config
           cat > /tmp/qpl-test.cpp <<'CPP'
           #include <QPluginLoader>
