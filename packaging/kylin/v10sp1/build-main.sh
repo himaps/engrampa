@@ -287,12 +287,36 @@ selfcheck() {
     log "glibc gate passed"
 }
 
+# ------------------------------------------------------- peony .qtmetadata 宿主版本门禁
+# GFB-020: 宿主 peony 的 plugin-manager 比对 MetaData.version 与其 qmake
+# VERSION(3.2.2), 不符 → 插件被静默跳过(无日志、无菜单)。构建容器的
+# Qt 5.12 moc 不写版本对(既不支持 Q_PLUGIN_METADATA 的 FILE 参数, 也不
+# 序列化 Q_CLASSINFO), 故在打包前把官方插件同构的 18 字节版本块
+# (04 a1 67 "version" 65 "3.2.2", 逐字节克隆自 peony-extensions 官方样本)
+# 插入 .qtmetadata 段(纯 Python ELF 移位, 见 peony/patch-qtmetadata.py 头部)。
+patch_peony_plugin() {
+    log "patching peony plugin .qtmetadata (host version gate, GFB-020)"
+    local so expected tmp
+    so="$(find "$SRC_ROOT/pkg-root" -name '*peony-menu-plugin-bamboozip*.so' | sed -n 1p)"
+    [ -n "$so" ] || die "patch: peony plugin .so not found in pkg-root"
+    expected="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' \
+        "$SRC_ROOT/peony/bamboozip-plugin.json")"
+    [ -n "$expected" ] || die "patch: cannot read version from peony/bamboozip-plugin.json"
+    tmp="$so.tmp-patch"
+    python3 "$SRC_ROOT/peony/patch-qtmetadata.py" "$expected" < "$so" > "$tmp" \
+        || die "patch-qtmetadata failed"
+    cat "$tmp" > "$so"
+    rm -f "$tmp"
+    log "peony plugin .qtmetadata patched (version $expected embedded)"
+}
+
 main() {
     configure_apt
     install_build_deps
     prepare_submodules
     prepare_peony_headers
     run_build
+    patch_peony_plugin
     assemble_deb
     selfcheck
     log "DONE: $DIST_OUT/bamboozip_${VERSION}_${ARCH}.deb"

@@ -161,6 +161,44 @@ jobs:
             echo "WARNING: host libpeony.so.3 lacks version string $PV - plugin may be silently skipped on this host; update peony/bamboozip-plugin.json"
           fi
 
+      # 决定门禁: 宿主自己的 QPluginLoader 必须能从我们的 .so 解析出版本
+      # (即宿主侧真实行为); 用官方插件做对照组证明测试本身有效。
+      - name: "host QPluginLoader parses our plugin metadata (end-to-end GFB-020 gate)"
+        run: |
+          set -euo pipefail
+          apt-get install -y -q --no-install-recommends peony-extensions g++ qtbase5-dev pkg-config
+          cat > /tmp/qpl-test.cpp <<'CPP'
+          #include <QPluginLoader>
+          #include <QPluginMetaData>
+          #include <cstdio>
+          int main(int argc, char** argv) {
+              if (argc < 2) { fprintf(stderr, "usage: qpl-test <plugin.so>\n"); return 2; }
+              QPluginLoader loader(argv[1]);
+              QPluginMetaData m = loader.metaData();
+              printf("IID=%s version=%s\n",
+                     m.id().toUtf8().constData(),
+                     m.value("version").toString().toUtf8().constData());
+              return 0;
+          }
+          CPP
+          g++ /tmp/qpl-test.cpp -o /tmp/qpl-test $(pkg-config --cflags --libs Qt5Core)
+          PV="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' peony/bamboozip-plugin.json | sed -n 1p)"
+          [ -n "$PV" ] || { echo "cannot read expected version from peony/bamboozip-plugin.json"; exit 1; }
+          # 对照组: 官方插件必须解析出同样版本(证明宿主 loader + 测试代码正常)
+          OFFICIAL="$(find /usr/lib -name 'libpeony-menu-plugin-*.so' ! -name '*bamboozip*' 2>/dev/null | sed -n 1p)"
+          if [ -n "$OFFICIAL" ]; then
+            CTRL="$(/tmp/qpl-test "$OFFICIAL")"
+            echo "control (official $OFFICIAL): $CTRL"
+            case "$CTRL" in *"version=$PV"*) : ;; *) echo "control plugin does not report version=$PV - test harness broken"; exit 1;; esac
+          else
+            echo "WARNING: no official peony plugin present for control; asserting ours only"
+          fi
+          # 本体: 我们的插件必须解析出期望版本
+          OURS="/usr/lib/aarch64-linux-gnu/peony-extensions/libpeony-menu-plugin-bamboozip.so"
+          RES="$(/tmp/qpl-test "$OURS")"
+          echo "ours ($OURS): $RES"
+          case "$RES" in *"version=$PV"*) echo "host QPluginLoader reports version=$PV - plugin will load on host" ;; *) echo "host QPluginLoader could NOT read version=$PV from our plugin - it will be silently skipped"; exit 1;; esac
+
   verify-coexist:
     # 共存回归门禁: 预装 engrampa 1.24.0(与麒麟目标机同版本) 的 focal 容器里
     # 真装 bamboozip, 全程禁止 --force; 断言双向不破坏。
