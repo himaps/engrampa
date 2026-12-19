@@ -63,14 +63,25 @@ if get_option('peony-actions')
   # value("version") != VERSION → continue, 版本缺失/不符 = 插件被静默跳过
   # (无日志、无菜单)。moc 按"源文件所在目录"解析 Q_PLUGIN_METADATA 的 FILE,
   # 故 bamboozip-plugin.json 必须静态放在源树(与头文件同目录);
-  # peony-plugin-version 选项是同步校验源: 与 json 不一致 → setup 即失败。
+  # peony-plugin-version 选项是同步校验源: 不一致 → setup 即失败。
+  # (meson 0.63 无 json 模块, 借 python3 读 json; 无 python3 时仅告警 ——
+  #  CI 构建容器恒有 python3, 且构建自检仍保证 .so 里确实嵌了版本串。)
   peony_plugin_version = get_option('peony-plugin-version')
-  jsonmod = import('json')
-  meta_json = jsonmod.load(files('bamboozip-plugin.json'))
-  if meta_json['version'] != peony_plugin_version
-    error('peony/bamboozip-plugin.json version "' + meta_json['version'] +
-          '" != -Dpeony-plugin-version "' + peony_plugin_version +
-          '": keep both in sync (host peony qmake VERSION)')
+  py3 = find_program('python3', 'python', required: false)
+  if py3.found()
+    meta_out = run_command(py3,
+      '-c', 'import json,sys;print(json.load(open(sys.argv[1])).get("version",""))',
+      meson.current_source_dir() / 'bamboozip-plugin.json',
+      check: true)
+    json_version = meta_out.stdout().strip()
+    if json_version != peony_plugin_version
+      error('peony/bamboozip-plugin.json version "' + json_version +
+            '" != -Dpeony-plugin-version "' + peony_plugin_version +
+            '": keep both in sync (host peony qmake VERSION)')
+    endif
+  else
+    warning('python3 not found: cannot cross-check peony/bamboozip-plugin.json ' +
+            'against -Dpeony-plugin-version (the build selfcheck still gates the .so)')
   endif
 
   moc_gen = custom_target('peony-plugin-moc',
