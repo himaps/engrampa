@@ -287,6 +287,16 @@ selfcheck() {
     log "glibc gate passed"
 }
 
+# ------------------------------------------------ host QPluginLoader 测试件
+# 预编译宿主行为测试件(本容器有 g++ + Qt5, 目标容器没有): 随 dist 交付,
+# verify-kylin 用它对"官方插件(对照) + 我们的插件"读 .qtmetadata, 即
+# 宿主 QPluginLoader 的真实解析行为(GFB-020 决定门禁)。
+build_qpl_test() {
+    log "building host-loader test binary (dist/qpl-test)"
+    g++ -O2 "$SRC_ROOT/peony/qpl-test.cpp" -o "$DIST_OUT/qpl-test" \
+        $(pkg-config --cflags --libs Qt5Core) || die "qpl-test build failed"
+}
+
 # ------------------------------------------------------- peony .qtmetadata 宿主版本门禁
 # GFB-020: 宿主 peony 的 plugin-manager 比对 MetaData.version 与其 qmake
 # VERSION(3.2.2), 不符 → 插件被静默跳过(无日志、无菜单)。构建容器的
@@ -316,6 +326,7 @@ main() {
     prepare_submodules
     prepare_peony_headers
     run_build
+    build_qpl_test
     patch_peony_plugin
     assemble_deb
     selfcheck

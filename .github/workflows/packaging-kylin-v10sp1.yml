@@ -90,6 +90,7 @@ jobs:
           name: bamboozip-kylin-v10sp1-arm64
           path: |
             dist/*.deb
+            dist/qpl-test
             dist/verify-baseline/*.deb
             dist/verify-baseline-kylin/*.deb
             dist/SHA256SUMS
@@ -168,56 +169,42 @@ jobs:
       # "set -o pipefail"(dash 不支持), 管道收尾均用 sed/case 自然传播失败。
       - name: "host QPluginLoader parses our plugin metadata (end-to-end GFB-020 gate)"
         run: |
-          # 编译 QPluginLoader 测试件需要 Qt5Core 头文件 + .pc。qtbase5-dev 在
-          # 10.1 universe 组件; 且该容器 apt 有维护脚本盲区(实证: 其依赖
-          # libcrypt-dev 的 preinst exit 127, apt 装必然失败) —— 故绕开
-          # apt/dpkg -i, 直接解包(只动文件系统, 不跑任何维护脚本)。
-          # 测试件只做元数据读取, 用 -Wl,--unresolved-symbols=ignore-all
-          # 免链 Qt5Core 运行时(容器里的 libpeony3 自带运行时链接关系)。
-          UNIV_OK=1
-          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/dists/10.1/universe/binary-arm64/Packages.gz" -o /tmp/univ-Packages.gz || UNIV_OK=0
-          [ "$UNIV_OK" = "1" ] || { echo "universe index download failed"; exit 1; }
-          FN="$(zcat /tmp/univ-Packages.gz 2>/dev/null | awk '/^Package: qtbase5-dev$/{f=1} f&&/^Filename:/{print $2; exit}')"
-          [ -n "$FN" ] || { echo "qtbase5-dev not found in 10.1/universe index"; exit 1; }
-          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/$FN" -o /tmp/qtbase5-dev.deb \
-            || { echo "qtbase5-dev download failed: $FN"; exit 1; }
-          dpkg -x /tmp/qtbase5-dev.deb /tmp/qtx 2>/dev/null || dpkg -X /tmp/qtbase5-dev.deb /tmp/qtx
-          # 直接解析 Qt5Core.pc(不依赖 pkg-config 工具本身)
-          PC="$(find /tmp/qtx -name 'Qt5Core.pc' 2>/dev/null | sed -n 1p)"
-          [ -n "$PC" ] || { echo "Qt5Core.pc not found after extraction"; exit 1; }
-          INC_DIR="$(sed -n 's|^includedir=||p' "$PC" | sed -n 1p)"
-          CFLAGS="$(sed -n 's|^Cflags:||p' "$PC" | sed -n 1p | sed "s|\${includedir}|$INC_DIR|g")"
-          [ -n "$CFLAGS" ] || { echo "Qt5Core.pc has no Cflags"; exit 1; }
-          cat > /tmp/qpl-test.cpp <<'CPP'
-          #include <QPluginLoader>
-          #include <QPluginMetaData>
-          #include <cstdio>
-          int main(int argc, char** argv) {
-              if (argc < 2) { fprintf(stderr, "usage: qpl-test <plugin.so>\n"); return 2; }
-              QPluginLoader loader(argv[1]);
-              QPluginMetaData m = loader.metaData();
-              printf("IID=%s version=%s\n",
-                     m.id().toUtf8().constData(),
-                     m.value("version").toString().toUtf8().constData());
-              return 0;
-          }
-          CPP
-          g++ /tmp/qpl-test.cpp -o /tmp/qpl-test $CFLAGS -Wl,--unresolved-symbols=ignore-all
+          # 容器无 g++, apt 有维护脚本盲区(libcrypt-dev preinst 127 实证):
+          # 测试件由 focal 构建 job 预编译进 dist artifact; Qt5 运行时与官方
+          # 插件 .so 均从麒麟归档 curl + dpkg -x(只动文件系统, 不跑维护脚本)。
+          # 本容器无 bash, 步骤在 sh -e(dash) 下运行: 不用 pipefail,
+          # 管道收尾均用 sed/case 自然传播失败。
+          [ -f dist/qpl-test ] || { echo "dist/qpl-test missing from build artifacts"; exit 1; }
+          chmod +x dist/qpl-test
+          # 宿主 Qt5 运行时(仅 QPluginLoader 测试件需要; 两个插件 .so 都不被 dlopen)
+          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/dists/10.1/main/binary-arm64/Packages.gz" -o /tmp/main-Packages.gz \
+            || { echo "kylin main index download failed"; exit 1; }
+          FN="$(zcat /tmp/main-Packages.gz | awk '/^Package: libqt5core5a$/{f=1} f&&/^Filename:/{print $2; exit}')"
+          [ -n "$FN" ] || { echo "libqt5core5a not in 10.1/main index"; exit 1; }
+          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/$FN" -o /tmp/libqt5core5a.deb \
+            || { echo "libqt5core5a download failed: $FN"; exit 1; }
+          dpkg -x /tmp/libqt5core5a.deb /tmp/qtrt
+          QTPATH="$(find /tmp/qtrt -name 'libQt5Core.so.5' | sed -n 1p | sed 's|/libQt5Core.so.*$||')"
+          [ -n "$QTPATH" ] || { echo "libQt5Core.so.5 not found after extraction"; exit 1; }
+          # 对照组: 官方 peony 插件(同样归档获取, 不安装)
+          OFN="$(zcat /tmp/main-Packages.gz | awk '/^Package: peony-open-terminal$/{f=1} f&&/^Filename:/{print $2; exit}')"
+          [ -n "$OFN" ] || { echo "peony-open-terminal not in 10.1/main index"; exit 1; }
+          curl -sf "http://archive.kylinos.cn/kylin/KYLIN-ALL/$OFN" -o /tmp/peony-open-terminal.deb \
+            || { echo "peony-open-terminal download failed: $OFN"; exit 1; }
+          dpkg -x /tmp/peony-open-terminal.deb /tmp/opt
+          OFFICIAL="$(find /tmp/opt -name 'libpeony-menu-plugin-*.so' | sed -n 1p)"
+          [ -n "$OFFICIAL" ] || { echo "official plugin .so not found after extraction"; exit 1; }
           PV="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' peony/bamboozip-plugin.json | sed -n 1p)"
           [ -n "$PV" ] || { echo "cannot read expected version from peony/bamboozip-plugin.json"; exit 1; }
-          # 对照组: 官方插件必须解析出同样版本(证明宿主 loader + 测试代码正常)
-          OFFICIAL="$(find /usr/lib -name 'libpeony-menu-plugin-*.so' ! -name '*bamboozip*' 2>/dev/null | sed -n 1p)"
-          if [ -n "$OFFICIAL" ]; then
-            CTRL="$(/tmp/qpl-test "$OFFICIAL")"
-            echo "control (official $OFFICIAL): $CTRL"
-            case "$CTRL" in *"version=$PV"*) : ;; *) echo "control plugin does not report version=$PV - test harness broken"; exit 1;; esac
-          else
-            echo "WARNING: no official peony plugin present for control; asserting ours only"
-          fi
+          # 对照组: 官方插件必须解析出同样版本(证明宿主 loader 行为 + 测试件正常)
+          CTRL="$(LD_LIBRARY_PATH="$QTPATH" ./dist/qpl-test "$OFFICIAL")"
+          echo "control (official $(basename "$OFFICIAL")): $CTRL"
+          case "$CTRL" in *"version=$PV"*) : ;; *) echo "control plugin does not report version=$PV - test harness broken"; exit 1;; esac
           # 本体: 我们的插件必须解析出期望版本
           OURS="/usr/lib/aarch64-linux-gnu/peony-extensions/libpeony-menu-plugin-bamboozip.so"
-          RES="$(/tmp/qpl-test "$OURS")"
-          echo "ours ($OURS): $RES"
+          [ -f "$OURS" ] || { echo "our peony plugin .so not installed in container"; exit 1; }
+          RES="$(LD_LIBRARY_PATH="$QTPATH" ./dist/qpl-test "$OURS")"
+          echo "ours (libpeony-menu-plugin-bamboozip.so): $RES"
           case "$RES" in *"version=$PV"*) echo "host QPluginLoader reports version=$PV - plugin will load on host" ;; *) echo "host QPluginLoader could NOT read version=$PV from our plugin - it will be silently skipped"; exit 1;; esac
 
   verify-coexist:
