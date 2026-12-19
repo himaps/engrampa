@@ -259,8 +259,13 @@ selfcheck() {
         "$SRC_ROOT/peony/bamboozip-plugin.json")"
     [ -n "$expected_ver" ] || die "payload self-check: cannot read version from peony/bamboozip-plugin.json"
     so_strings="$(strings "$plugin_so" 2>/dev/null || true)"
-    printf '%s\n' "$so_strings" | grep -qF "\"$expected_ver\"" \
-        || die "payload self-check: .qtmetadata version \"$expected_ver\" not embedded in peony plugin .so (plugin would be silently skipped by peony)"
+    if ! printf '%s\n' "$so_strings" | grep -qF "\"$expected_ver\""; then
+      # 失败诊断: 把 .qtmetadata 段原文打进日志(Qt5 二进制前缀+JSON 体),
+      # 下次红灯不用再猜是 FILE 被吞还是 Q_CLASSINFO 未进 MetaData
+      log "payload self-check: dumping .qtmetadata section for diagnosis"
+      objdump -s -j .qtmetadata "$plugin_so" 2>/dev/null || true
+      die "payload self-check: .qtmetadata version \"$expected_ver\" not embedded in peony plugin .so (plugin would be silently skipped by peony)"
+    fi
     log "payload self-check passed"
 
     log "glibc gate (baseline $GLIBC_BASELINE)"

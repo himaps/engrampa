@@ -27,13 +27,16 @@ class PeonyBamboozipPlugin : public QObject, public Peony::MenuPluginInterface
 {
     Q_OBJECT
     Q_INTERFACES(Peony::MenuPluginInterface)
-    // FILE: moc 构建时读同目录的 bamboozip-plugin.json 嵌入 .qtmetadata。
-    // peony 宿主侧 plugin-manager.cpp 做 value("version") != VERSION → continue,
-    // 版本缺失/不符 = 插件被静默跳过(无日志、无菜单, GFB-020)。
-    // 版本值必须与宿主 libpeony 的 qmake VERSION(当前 3.2.2)一致;
-    // 变更时同步改本 json + meson 选项 peony-plugin-version(setup 期交叉校验)。
-    Q_PLUGIN_METADATA(IID "org.ukui.peony-qt.plugin-iface.MenuPluginInterface"
-                      FILE "bamboozip-plugin.json")
+    // .qtmetadata 宿主版本门禁(GFB-020): 宿主 peony 的 plugin-manager.cpp 做
+    // MetaData.value("version") != VERSION → continue, 版本缺失/不符 = 插件被
+    // 静默跳过(无日志、无菜单)。Qt 5.12 的 moc 不支持 Q_PLUGIN_METADATA 的 FILE
+    // 参数(7kylin1 首试实证: .so 的 .qtmetadata 里没有版本串), 版本必须走
+    // Q_CLASSINFO —— moc 把 Q_CLASSINFO 值序列化进 .qtmetadata 的 "MetaData"
+    // (与官方 peony 插件的元数据同构)。值必须与宿主 libpeony 的 qmake
+    // VERSION(当前 3.2.2)一致; 变更时同步改 peony/bamboozip-plugin.json 与
+    // meson 选项 peony-plugin-version(setup 期三方交叉校验; 构建自检保证 .so 已嵌入)。
+    Q_PLUGIN_METADATA(IID "org.ukui.peony-qt.plugin-iface.MenuPluginInterface")
+    Q_CLASSINFO("version", "3.2.2")
 
 public:
     explicit PeonyBamboozipPlugin (QObject *parent = nullptr);
